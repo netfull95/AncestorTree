@@ -2,12 +2,34 @@
  * @project AncestorTree
  * @file src/lib/supabase-data-documents.ts
  * @description Supabase data functions for clan documents (Kho tài liệu)
- * @version 1.0.0
- * @updated 2026-02-27
+ * @version 1.1.0
+ * @updated 2026-07-15
+ * @security SEC-CRIT-01: file size limit enforced on document upload (50MB max)
+ * @security SEC-CRIT-02: MIME type allowlist enforced on document upload
  */
 
 import { supabase } from './supabase';
 import type { ClanDocument, DocumentCategory, CreateClanDocumentInput, UpdateClanDocumentInput } from '@/types';
+
+/** SEC-CRIT-01: Maximum document upload size (50 MB) */
+const MAX_DOCUMENT_SIZE = 50 * 1024 * 1024;
+
+/**
+ * SEC-CRIT-02: Allowlist of permitted MIME types for document upload.
+ * Must stay in sync with the form's `accept` attribute
+ * (image/*, .pdf, .doc, .docx, .mp4, .webm) in admin/documents/page.tsx.
+ */
+const ALLOWED_DOCUMENT_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+  'application/pdf',
+  'video/mp4',
+  'video/webm',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
 
 export async function getDocuments(category?: DocumentCategory, search?: string): Promise<ClanDocument[]> {
   let query = supabase
@@ -86,6 +108,16 @@ export async function deleteDocument(id: string): Promise<void> {
 }
 
 export async function uploadDocumentFile(file: File, path: string): Promise<string> {
+  // SEC-CRIT-01: Enforce file size limit before any upload
+  if (file.size > MAX_DOCUMENT_SIZE) {
+    throw new Error(`Tệp quá lớn. Tối đa ${MAX_DOCUMENT_SIZE / 1024 / 1024}MB.`);
+  }
+
+  // SEC-CRIT-02: Enforce MIME type allowlist before any upload
+  if (!ALLOWED_DOCUMENT_MIME_TYPES.has(file.type)) {
+    throw new Error(`Định dạng '${file.type || 'không xác định'}' không được hỗ trợ.`);
+  }
+
   const isDesktop = typeof window !== 'undefined' &&
     process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true';
 

@@ -1,10 +1,6 @@
 ---
-project: AncestorTree
-path: CLAUDE.md
-type: agent-guidelines
-version: 2.4.0
-updated: 2026-03-01
----
+
+## project: AncestorTree path: CLAUDE.md type: agent-guidelines version: 2.4.0 updated: 2026-03-01
 
 # CLAUDE.md
 
@@ -34,8 +30,7 @@ docs/
 └── 05-test/           # Test plans, QA
 ```
 
-**DO NOT** use generic 6-stage or 11-stage SDLC structure.
-**ALWAYS** use the structure defined in `.sdlc-config.json`.
+**DO NOT** use generic 6-stage or 11-stage SDLC structure. **ALWAYS** use the structure defined in `.sdlc-config.json`.
 
 ## File Header Standard
 
@@ -163,7 +158,7 @@ AncestorTree/
 15 tables across 6 layers (profiles extended with verification in Sprint 12):
 
 | Layer | Tables | Migration File |
-|-------|--------|----------------|
+| --- | --- | --- |
 | **Core Genealogy** | `people`, `families`, `children` | `database-setup.sql` |
 | **Platform** | `profiles`, `contributions`, `media`, `events` | `database-setup.sql` |
 | **Culture (v1.3)** | `achievements`, `fund_transactions`, `scholarships`, `clan_articles` | `sprint6-migration.sql` |
@@ -227,11 +222,13 @@ pnpm build:win        # Windows .exe (NSIS)
 ## Coding Conventions
 
 ### TypeScript
+
 - Strict mode enabled
 - Use explicit types (avoid `any`)
 - Prefer interfaces over types for objects
 
 ### React/Next.js
+
 - Use functional components with hooks
 - Server Components by default, `'use client'` only when needed
 - Use route groups: `(auth)` for public, `(main)` for authenticated
@@ -239,11 +236,13 @@ pnpm build:win        # Windows .exe (NSIS)
 - Each feature module has: data layer (`src/lib/`) + hooks (`src/hooks/`) + pages (`src/app/`)
 
 ### Styling
+
 - Tailwind CSS 4 with WindCSS
 - shadcn/ui component library
 - Mobile-first responsive design
 
 ### Naming
+
 - **Files:** kebab-case (`user-profile.tsx`)
 - **Components:** PascalCase (`UserProfile`)
 - **Functions/vars:** camelCase (`getUserData`)
@@ -254,7 +253,9 @@ pnpm build:win        # Windows .exe (NSIS)
 ## Git Workflow
 
 ### Commit Messages
+
 Follow Conventional Commits:
+
 ```
 feat: add family tree visualization
 fix: resolve date picker timezone issue
@@ -263,6 +264,7 @@ chore: upgrade dependencies
 ```
 
 ### Branch Naming
+
 ```
 feature/tree-visualization
 fix/auth-session-bug
@@ -273,7 +275,7 @@ chore/upgrade-deps
 ## Key Files Reference
 
 | Purpose | Location |
-|---------|----------|
+| --- | --- |
 | SDLC Config | `.sdlc-config.json` |
 | Vision & Scope | `docs/00-foundation/VISION.md` |
 | Business Requirements | `docs/01-planning/BRD.md` |
@@ -316,12 +318,14 @@ chore/upgrade-deps
 ## Common Tasks
 
 ### Adding a New Page
+
 1. Create page in appropriate route group (`(auth)` or `(main)`)
 2. Add error.tsx and loading.tsx boundaries
 3. Add navigation link in `app-sidebar.tsx` if needed
 4. Update `docs/02-design/ui-ux-design.md`
 
 ### Adding a Database Table
+
 1. For core tables: add SQL to `frontend/supabase/database-setup.sql`
 2. For feature tables: create separate migration file (e.g., `sprint6-migration.sql`)
 3. Add RLS policies in the same migration file
@@ -331,6 +335,7 @@ chore/upgrade-deps
 7. Update `docs/02-design/technical-design.md`
 
 ### Adding a Feature Module (Sprint 6 Pattern)
+
 1. **Types:** Add interfaces to `src/types/index.ts`
 2. **Data layer:** Create `src/lib/supabase-data-{module}.ts` with CRUD functions
 3. **Hooks:** Create `src/hooks/use-{module}.ts` with React Query hooks
@@ -339,6 +344,7 @@ chore/upgrade-deps
 6. **Navigation:** Add items to `src/components/layout/app-sidebar.tsx`
 
 ### Adding a Component
+
 1. Create in appropriate folder under `src/components/`
 2. Use shadcn/ui primitives when possible
 
@@ -401,30 +407,34 @@ chore/upgrade-deps
 
 ## Secure Coding Standards (Updated 2026-02-27)
 
-> Full review: `docs/backend/SECURE-CODING-REVIEW.md`
-> API reference: `docs/backend/API-ENDPOINTS.md`
+> Full review: `docs/backend/SECURE-CODING-REVIEW.md`API reference: `docs/backend/API-ENDPOINTS.md`
 
 ### Mandatory Controls
 
 **File Upload (OWASP A05):**
+
 - ALWAYS validate `file.size` before processing — max 50MB for media, 500MB for ZIP import
 - ALWAYS validate MIME type via allowlist (not just file extension)
 - Use `resolveSafePath()` pattern for all local file operations (prevents path traversal)
 
 **SQL / Query Safety (OWASP A03):**
+
 - ALWAYS use parameterized queries (`?` placeholders) — never string-concatenate user input into SQL
 - Whitelist column names before including in dynamic SQL (query-builder pattern)
 - Escape LIKE special chars: `query.replace(/[%_\\]/g, '\\$&')` before `.ilike()`
 
 **Mass Assignment (OWASP A04):**
+
 - ALWAYS use allowlist pattern (`allowedFields`) when applying user-provided changes to DB records
 - Never spread untrusted objects directly into Supabase `.update()` or `.insert()`
 
 **Import / Data Integrity (OWASP A08):**
+
 - Validate ZIP manifest schema before INSERT — check column names against per-table whitelist
 - Use `INSERT OR IGNORE` not `INSERT OR REPLACE` to prevent silent overwrites
 
 **Access Control (OWASP A01):**
+
 - All desktop API routes MUST call `guardDesktopOnly()` at the top
 - Admin pages require `role === 'admin' || role === 'editor'` check in middleware
 - Contact fields (phone/email/zalo/facebook/address) are PII — never return to unauthenticated users
@@ -434,19 +444,22 @@ chore/upgrade-deps
 - `clan_documents.privacy_level`: 0=public, 1=members, 2=admin+editor only
 
 **Authentication:**
+
 - Supabase JWT stored in HttpOnly cookies (via `@supabase/ssr`) — never localStorage
 - Desktop mode bypasses auth only when `NEXT_PUBLIC_DESKTOP_MODE === 'true'`
 - Always `try/catch` auth calls with timeout (5s in middleware) to avoid cold-start hangs
 - MFA (TOTP) support via Supabase MFA API — enroll/verify/unenroll in `/settings/security`
 
 **Rate Limiting:**
+
 - Auth endpoints protected in `proxy.ts`: login 20/min, register 10/min, forgot-password 6/5min
 - In-memory Map store, passive cleanup on expired window
 - Returns `429 Too Many Requests` with `Retry-After` header
 - Secondary defense layer (primary = Supabase GoTrue config)
 
 ### Known Issues (Backlog)
-- `SEC-CRIT-01` P0: No file size limit on `/api/media` upload → add `MAX_FILE_SIZE` check
-- `SEC-CRIT-02` P0: No MIME type validation on upload → validate `file.type` allowlist
+
+- ~~`SEC-CRIT-01` P0: No file size limit on upload~~ ✅ FIXED (2026-07-15): 50MB cap on `/api/media`, `supabase-storage` (5MB), and `uploadDocumentFile` (50MB)
+- ~~`SEC-CRIT-02` P0: No MIME type validation on upload~~ ✅ FIXED (2026-07-15): `file.type` allowlist on `/api/media`, `supabase-storage`, and `uploadDocumentFile`
 - `SEC-CRIT-03` P1: Import manifest column names not whitelisted → SQL injection via column names
 - `SEC-WARN-02` P2: `deleteDocumentFile` path extraction fragile (multiple `/media/` segments)
