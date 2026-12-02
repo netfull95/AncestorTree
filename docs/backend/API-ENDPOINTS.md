@@ -2,13 +2,13 @@
 project: AncestorTree
 path: docs/backend/API-ENDPOINTS.md
 type: api-reference
-version: 1.2.0
-updated: 2026-03-01
+version: 1.4.0
+updated: 2026-07-11
 owner: team
 status: approved
 ---
 
-# API Endpoints — AncestorTree v2.3.0
+# API Endpoints — AncestorTree v2.5.0
 
 > **Kiến trúc:** Next.js App Router + Supabase PostgREST
 > **Auth:** Supabase JWT (cookie-based via `@supabase/ssr`)
@@ -857,3 +857,217 @@ verify_enabled = true
 | viewer | privacy_level < 2 | ✗ | ✓ | ✓ (own) | ✗ |
 | editor | privacy_level < 2 | ✓ | ✓ | ✓ (own) | ✓ |
 | admin | all | ✓ | ✓ | ✓ | ✓ |
+
+---
+
+## 6. PDF Export — Client-side Library (`src/lib/pdf-export.ts`)
+
+> **Kiến trúc:** Toàn bộ xử lý PDF diễn ra **phía client** (browser), không có API route server-side.
+> **Dependencies:** `jspdf@^4.2.0`, `html2canvas@^1.4.1`
+
+### 6.1 Hàm `exportTreeToPdf()` — Xuất cây gia phả
+
+Xuất sơ đồ phả hệ SVG sang PDF (A2/A3/A4 ngang).
+
+**Signature:**
+```typescript
+exportTreeToPdf(
+  containerElement: HTMLElement,  // phần tử chứa <svg>
+  treeWidth: number,
+  treeHeight: number,
+  offsetX: number,
+  options?: PdfExportOptions,
+): Promise<void>
+```
+
+**Options:**
+| Tham số | Mặc định | Mô tả |
+|---------|----------|--------|
+| `filename` | `gia-pha-cay-YYYY-MM-DD.pdf` | Tên file |
+| `orientation` | `'landscape'` | Hướng trang |
+| `pageSize` | `'a3'` | Kích thước trang (`a4`/`a3`/`a2`) |
+
+**Chiến lược:** SVG → Blob URL → HTMLImageElement → Canvas (2× DPI) → PNG → jsPDF
+
+---
+
+### 6.2 Hàm `exportFullGiaPha()` — Xuất Gia Phả đầy đủ
+
+Xuất tài liệu PDF đa trang A4 gồm trang bìa, lịch sử, cây phả hệ và lý lịch thành viên.
+
+**Signature:**
+```typescript
+exportFullGiaPha(
+  containerElement: HTMLElement,
+  treeWidth: number,
+  treeHeight: number,
+  offsetX: number,
+  treeData: TreeData,
+  clanSettings: ClanSettings | null,
+  sectionOptions?: FullGiaPhaOptions,
+): Promise<void>
+```
+
+**Cấu trúc PDF đầu ra:**
+
+| Thứ tự | Trang | Định hướng | Nội dung | Điều kiện |
+|--------|-------|-----------|---------|-----------|
+| 1 | Trang bìa | Portrait A4 | Tên dòng họ, thủy tổ, năm thành lập, nguồn gốc, liên hệ | `includeCover = true` |
+| 2 | Lịch sử & Nguồn gốc | Portrait A4 | Mô tả, lịch sử, sứ mệnh, nhà thờ họ | `includeHistory = true` + có nội dung |
+| 3 | Cây gia phả | Landscape A4 | Sơ đồ SVG → PNG | `includeTree = true` |
+| 4+ | Lý lịch thành viên | Portrait A4 | Tất cả thành viên nhóm theo đời (tự động phân trang) | `includeBiographies = true` |
+
+**`FullGiaPhaOptions` (mặc định: tất cả `true`):**
+```typescript
+interface FullGiaPhaOptions {
+  includeCover: boolean;       // Trang bìa
+  includeHistory: boolean;     // Lịch sử & nguồn gốc
+  includeTree: boolean;        // Cây gia phả (A4 ngang)
+  includeBiographies: boolean; // Lý lịch thành viên
+}
+```
+
+**Cơ chế render Vietnamese:**
+- **Trang văn bản** (bìa, lịch sử, lý lịch): `html2canvas` render HTML → canvas → PNG
+  - Hỗ trợ toàn bộ ký tự Unicode (tiếng Việt có dấu)
+  - Canvas tự động chia thành A4-slice khi nội dung cao hơn 1 trang
+- **Trang cây phả hệ**: SVG clone → Blob URL → HTMLImageElement → Canvas
+
+**Trigger:** Nút "Xuất Gia Phả" trong controls bar của `FamilyTree` (chỉ desktop, `admin|editor`)
+
+---
+
+### 6.3 Hàm `getExportWarning()` — Cảnh báo kích thước
+
+```typescript
+getExportWarning(nodeCount: number): string | null
+// > 50 người: toast info
+// > 100 người: chặn xuất, yêu cầu lọc nhánh trước
+```
+
+---
+
+### 6.4 UX Flow — Xuất Gia Phả
+
+```
+Người dùng click "Xuất Gia Phả"
+  → Dialog mở (chọn trang: bìa / lịch sử / cây / lý lịch)
+  → Click "Xuất PDF"
+    → exportFullGiaPha() chạy tuần tự:
+       1. htmlToCanvas(cover)   → pdf.addImage()
+       2. htmlToCanvas(history) → sliceCanvasToPages()
+       3. svgToCanvas(tree)     → pdf.addImage() (landscape)
+       4. htmlToCanvas(bio)     → sliceCanvasToPages()
+    → pdf.save("gia-pha-day-du-YYYY-MM-DD.pdf")
+```
+
+**Thời gian ước tính:**
+- Cây < 30 người: ~5–10 giây
+- Cây 30–100 người: ~15–30 giây
+- Cây > 100 người: không khuyến khích (lọc nhánh trước)
+
+---
+
+## 7. Word Export — Client-side Library (`src/lib/word-export.ts`)
+
+> **Kiến trúc:** Xử lý hoàn toàn **phía client** (browser), không gọi API server.
+> **Dependencies:** `docx@^9.7.1`, `file-saver@^2.0.5`
+> **Định dạng đầu ra:** Microsoft Word `.docx` (Open XML), tương thích Word/LibreOffice/Google Docs.
+
+### 7.1 Hàm `exportFullGiaPhaWord()` — Xuất Gia Phả đầy đủ ra Word
+
+Xuất tài liệu Word (.docx) đa section gồm trang bìa, lịch sử, cây phả hệ và lý lịch thành viên. Có thể chỉnh sửa lại sau khi tải về, phù hợp lưu trữ và in ấn.
+
+**Signature:**
+```typescript
+exportFullGiaPhaWord(
+  containerElement: HTMLElement | null, // phần tử chứa <svg> cây phả hệ
+  treeWidth: number,
+  treeHeight: number,
+  offsetX: number,
+  treeData: TreeDataInput,
+  clanSettings: ClanSettings | null,
+  sectionOptions?: FullGiaPhaWordOptions,
+): Promise<void>
+```
+
+**`FullGiaPhaWordOptions` (mặc định: tất cả `true`):**
+```typescript
+interface FullGiaPhaWordOptions {
+  includeCover: boolean;       // Trang bìa
+  includeHistory: boolean;     // Lịch sử & nguồn gốc
+  includeTree: boolean;        // Cây gia phả (A4 ngang, ảnh PNG chèn)
+  includeBiographies: boolean; // Lý lịch từng thành viên nhóm theo đời
+}
+```
+
+### 7.2 Cấu trúc file .docx đầu ra
+
+Mỗi phần được xuất là một **Word section** riêng — kiểm soát định hướng trang và margin độc lập.
+
+| Thứ tự | Section | Khổ giấy | Định hướng | Margin | Nội dung |
+|--------|---------|---------|-----------|--------|---------|
+| 1 | Trang bìa | A4 (210×297mm) | Portrait | 20mm | Tên dòng họ, thủy tổ, năm thành lập, nguồn gốc, liên hệ |
+| 2 | Lịch sử & Nguồn gốc | A4 | Portrait | 20mm | Mô tả, lịch sử, sứ mệnh, nhà thờ họ (justify, Times New Roman) |
+| 3 | Cây gia phả | A4 (297×210mm) | **Landscape** | 15mm | Ảnh PNG sơ đồ phả hệ (kích thước tự co giãn giữ tỉ lệ) |
+| 4 | Lý lịch thành viên | A4 | Portrait | 20mm | Bảng thống kê + thẻ (card) từng thành viên nhóm theo đời |
+
+**Header / Footer** (từ section 2 trở đi):
+- **Header:** Tên dòng họ (canh phải, viền dưới amber)
+- **Footer:** `AncestorTree · Xuất ngày YYYY-MM-DD | Trang X / Y`
+
+### 7.3 Tông màu (đồng bộ với PDF export)
+
+| Vai trò | Mã hex | Sử dụng |
+|--------|-------|--------|
+| Amber-700 | `#B45309` | Nhấn (accent), viền dưới tiêu đề |
+| Amber-900 | `#78350F` | Tiêu đề bìa, banner đời |
+| Amber-100 | `#FEF3C7` | Nền bảng thống kê |
+| Blue-50 / Blue-300 | `#EFF6FF` / `#93C5FD` | Thẻ thành viên nam |
+| Pink-50 / Pink-300 | `#FFF1F2` / `#FDA4AF` | Thẻ thành viên nữ |
+| Stone-900 | `#1C1917` | Text body |
+| Stone-500 | `#78716C` | Label |
+
+Toàn bộ text dùng font **Times New Roman** (cỡ 12pt body, 15pt section title, 28pt title).
+
+### 7.4 Cơ chế render cây gia phả
+
+Cùng chiến lược với PDF export:
+
+```
+SVG (in-DOM)
+  → clone + reset transform + set full viewBox
+  → XMLSerializer → Blob URL
+  → HTMLImageElement.onload
+  → Canvas 2× DPI → PNG dataURL
+  → fetch(dataURL) → ArrayBuffer
+  → docx.ImageRun { type: 'png', data: ArrayBuffer, transformation: {w,h} }
+```
+
+Ảnh chèn vào trang A4 landscape, tự động co giãn giữ tỉ lệ trong vùng usable **1010×640 px** (~26.7×17.0 cm).
+
+### 7.5 Trigger UI
+
+**Nút:** "Xuất Gia Phả Word" trong `FamilyTree` toolbar (icon `FileText` màu xanh dương).
+
+**Flow:**
+```
+Click "Xuất Gia Phả Word"
+  → Dialog Word mở (chọn phần: bìa / lịch sử / cây / lý lịch)
+  → Click "Xuất Word"
+    → exportFullGiaPhaWord() chạy tuần tự:
+       1. buildCoverSection()      → docx section (portrait)
+       2. buildHistorySection()    → docx section (portrait, có header/footer)
+       3. svgToPng() + ImageRun    → docx section (landscape)
+       4. buildBiographySection()  → docx section (portrait, stats + card từng đời)
+    → Packer.toBlob(doc)
+    → saveAs(blob, "gia-pha-day-du-YYYY-MM-DD.docx")
+```
+
+### 7.6 Bảo mật (client-side)
+
+- **Không có endpoint server-side** — file được tạo hoàn toàn trong browser, không dữ liệu rời máy client.
+- Kế thừa RLS: `useTreeData()` chỉ trả về `people` mà user hiện tại được quyền đọc → export tự động lọc theo role/privacy_level.
+- Ảnh cây phả hệ chỉ hiển thị tên/ngày (không PII contact), do TreeNode SVG render không bao gồm phone/email/address.
+- Kích thước file: xấp xỉ 100–300 KB (< 30 người) → 500–800 KB (30–100 người). Không phát hành ra ngoài.
+- Cảnh báo kích thước dùng chung `getExportWarning()` với PDF export (chặn ở > 100 người, cảnh báo ở > 50).

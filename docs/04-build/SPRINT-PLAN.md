@@ -2,8 +2,8 @@
 project: AncestorTree
 path: docs/04-build/SPRINT-PLAN.md
 type: build
-version: 3.2.0
-updated: 2026-03-01
+version: 3.3.0
+updated: 2026-03-09
 owner: "@pm"
 status: approved
 ---
@@ -30,11 +30,13 @@ Sprint 10 ███████████████████████�
 --- Future (community contribution / owner has time) ---
 
 Sprint 11 ████████████████████████████████ v2.2.0 Kho tài liệu     ✅ DONE
-Sprint 12 ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ v2.4.0 Bảo mật & Hồ sơ  🚧 IN PROGRESS
-Sprint 13 ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ v2.5.0 Góc giao lưu     📋 PLANNED
-Sprint 14 ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ v2.6.0 Thông báo        📋 PLANNED
-Sprint 15 ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ v2.7.0 Export/Import    📋 PLANNED
-Sprint 16 ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ v3.0.0 Nhà thờ họ       📋 PLANNED
+Sprint 12 ████████████████████████████████ v2.4.1 Bảo mật & Hồ sơ     ✅ DONE
+Sprint 13 ████████████████████████████████ v2.7.0 Tìm kiếm & Thống kê  ✅ DONE
+Sprint 14 ████████████████████████████████ v2.6.0 GEDCOM + Duplicate + Elderly ✅ DONE
+Sprint 15 ████████████████████████████████ v2.5.0 Góc giao lưu       ✅ DONE
+Sprint 16 ████████████████████████████████ v2.8.0 Thông báo          ✅ DONE
+Sprint 17 ████████████████████████████████ v2.9.0 Export/Import      ✅ DONE
+Sprint 18 ████████████████████████████████ v3.0.0 Nhà thờ họ         ✅ DONE
 
 Milestones:
 ├── v0.1.0 Alpha    → End Sprint 1    ✅
@@ -49,7 +51,13 @@ Milestones:
 ├── v2.0.0 Desktop  → End Sprint 9    ✅ (Phase 1-3)
 ├── v2.1.0 Landing  → End Sprint 10   ✅
 ├── v2.2.0 KhoTaiLieu→ End Sprint 11  ✅
-└── v2.3.0 Privacy+Verify → Sprint 12  🚧
+├── v2.4.1 Profile+MFA+Backup → Sprint 12  ✅
+├── v2.7.0 Tìm kiếm & Thống kê → Sprint 13  ✅
+├── v2.6.0 GEDCOM+Duplicate+Elderly → Sprint 14  ✅
+├── v2.5.0 Góc giao lưu → Sprint 15  ✅
+├── v2.8.0 Thông báo → Sprint 16  ✅
+├── v2.9.0 Export/Import → Sprint 17  ✅
+└── v3.0.0 Nhà thờ họ → Sprint 18  ✅
 ```
 
 ---
@@ -436,8 +444,16 @@ Milestones:
 | **Sprint 7.5** | Relations | Family relations UX + tree filter | ~2,000 | ✅ |
 | **Sprint 8** | LocalDev + Security | Supabase CLI + Docker + RLS hardening + middleware fix | ~1,200 | ✅ |
 | **Sprint 9** | Desktop App | Electron + sql.js shim, SQLite DB, 3-platform build | ~1,800 | ✅ (P1-3) |
-| **Sprint 10** | Landing Page | Public landing page + community funnel + download links | ~500 est. | 🔄 |
-| **Total** | | | **~22,000** | |
+| **Sprint 10** | Landing Page | Public landing page + community funnel + download links | ~500 | ✅ |
+| **Sprint 11** | KhoTaiLieu | Kho tài liệu + In-App Help guide | ~1,500 | ✅ |
+| **Sprint 12** | Profile+MFA | Hồ sơ + MFA + Sao lưu + Docker + Bulk admin | ~2,000 | ✅ |
+| **Sprint 13** | Search+Stats | Pathfinding + Stats dashboard + PDF export | ~1,500 | ✅ |
+| **Sprint 14** | GEDCOM+Dup | GEDCOM 7.0 + Duplicate detection + Elderly mode | ~1,200 | ✅ |
+| **Sprint 15** | Feed | Góc giao lưu (posts + comments + likes) | ~2,000 | ✅ |
+| **Sprint 16** | Notifications | Thông báo realtime + bell + triggers | ~1,000 | ✅ |
+| **Sprint 17** | Export/Import | GEDCOM import + CSV export | ~1,200 | ✅ |
+| **Sprint 18** | Nhà thờ họ | Council + Registration + Ancestral hall + SEO | ~2,000 | ✅ |
+| **Total** | | | **~34,400** | |
 
 ---
 
@@ -549,7 +565,7 @@ Milestones:
 
 | Metric | Target | Result |
 |--------|--------|--------|
-| **Features complete** | 100% of MVP + v2.1 | ✅ DONE (through S9) |
+| **Features complete** | 100% of MVP → v3.0 | ✅ DONE (through S18) |
 | **Bugs** | 0 critical, <5 minor | ✅ 0 critical |
 | **Mobile** | 100% responsive | ✅ DONE |
 | **Build** | pnpm build + lint clean | ✅ PASS |
@@ -1247,6 +1263,10 @@ frontend/
 | S12-17 | Admin Users: suspend/unsuspend accounts (migration 20260228000009) | 30m | @coder |
 | S12-18 | Admin Users: delete accounts permanently (server action) | 20m | @coder |
 | S12-19 | Profile type: add is_suspended, suspension_reason fields | 10m | @coder |
+| S12-20 | Admin Users: single verify button per row | 10m | @coder |
+| S12-21 | Admin Users: bulk actions — checkbox selection + action bar | 45m | @coder |
+| S12-22 | Admin Users: bulk verify / bulk suspend / bulk delete dialogs | 30m | @coder |
+| S12-23 | Fix local-setup.mjs: Supabase CLI v2.76+ status format (GH #5) | 15m | @coder |
 
 ### Acceptance Criteria
 
@@ -1266,99 +1286,141 @@ frontend/
 | AC-S12-12 | Admin suspend user → user bị đình chỉ, không đăng nhập được | ⏳ |
 | AC-S12-13 | Admin unsuspend user → user đăng nhập bình thường | ⏳ |
 | AC-S12-14 | Admin delete user → xóa vĩnh viễn khỏi auth + profiles | ⏳ |
+| AC-S12-15 | Admin → nút "Duyệt" hiện cho tài khoản chưa xác nhận | ⏳ |
+| AC-S12-16 | Admin → checkbox chọn nhiều user → bulk verify/suspend/delete | ⏳ |
+| AC-S12-17 | Bulk suspend hiện dialog nhập lý do | ⏳ |
+| AC-S12-18 | Bulk delete hiện dialog xác nhận với số lượng | ⏳ |
+| AC-S12-19 | `pnpm local:setup` works with Supabase CLI v2.76+ (GH #5) | ⏳ |
 
 ---
 
-## Sprint 13 — Góc giao lưu (v2.5.0) 📋
+## Sprint 13 — Tìm kiếm & Thống kê (v2.7.0) ✅
 
-**Status:** Planned — community contribution hoặc owner implement khi có thời gian
-**Goal:** Không gian chia sẻ cho người trẻ + Việt kiều — gửi ảnh quê, giao lưu
+**Status:** Done
+**Goal:** Pathfinding giữa 2 thành viên + Dashboard thống kê nâng cao + Xuất PDF cây gia phả (beta)
 **Ước lượng:** ~6-8 giờ
 **Spec:** [SPRINT-13-SPEC.md](./SPRINT-13-SPEC.md)
 
-> 💡 **Từ phản hồi người dùng:** "Người trẻ cũng nhiều, đi khắp trong nước, có cả nước ngoài.
-> Có box giao lưu thi thoảng gửi cái ảnh ở quê cho người xa nhà."
+> 💡 **CTO Review (2026-03-09):** Phê duyệt sau phân tích GiaPhaHoLe.
+> Pathfinding = giá trị nghiệp vụ cao nhất. Stats Dashboard = quick win.
+> PDF Export = prototype/beta, không promise production-ready cho cây lớn.
 
 ### Tasks
 
 | # | Task | Est. | Owner |
 | --- | --- | --- | --- |
-| S13-01 | DB: Bảng `posts` (author_id, content, images[], created_at) + RLS | 30m | @dev |
-| S13-02 | DB: Bảng `post_comments` + `post_reactions` | 30m | @dev |
-| S13-03 | Types + Data layer + Hooks | 60m | @dev |
-| S13-04 | Feed page: `/feed` — timeline, create post, multi-image upload | 90m | @dev |
-| S13-05 | Comments + Reactions UI | 60m | @dev |
-| S13-06 | Admin: Moderation — ẩn/xóa bài không phù hợp | 30m | @dev |
-| S13-07 | Desktop: SQLite tables + migrations | 30m | @dev |
+| S13-01 | Pathfinding: `pathfinding.ts` — BFS + LCA + Vietnamese relationship labels | 90m | @dev |
+| S13-02 | Pathfinding: UI — đôi person selectors + result panel + tree highlight | 60m | @dev |
+| S13-03 | Stats Dashboard: `recharts` dependency + charts (generation distribution, gender, living/deceased) | 60m | @dev |
+| S13-04 | Stats Dashboard: Trang `/stats` hoặc nâng cấp Homepage với biểu đồ | 45m | @dev |
+| S13-05 | PDF Export: `html2canvas` + `jsPDF` prototype — export tree viewport | 60m | @dev |
+| S13-06 | PDF Export: UI — nút "Xuất PDF" trên trang /tree + export options | 30m | @dev |
+| S13-07 | Desktop: Đảm bảo tất cả tính năng hoạt động offline (không external API) | 30m | @dev |
 | S13-08 | Build & verify | 15m | @dev |
 
-### Backlog — Bulk Admin Actions (deferred)
+### CTO Constraints
 
-> **CTO Review Decision (2026-03-01):** Bulk user actions (mass suspend / delete / unverify)
-> were proposed during Sprint 12 but **rejected** due to security and architecture concerns:
->
-> - ISS-01: No undo for permanent delete — bulk amplifies damage
-> - ISS-02: Service-role key bypass via client-side API is too risky at scale
-> - ISS-03: No server-side authorization on API routes (only client-side role check)
-> - ISS-04: Frontend-only batch loop (N sequential API calls) — no transactional guarantee
-> - ISS-05: Scope creep — current user count (~30) doesn't justify the engineering
-> - ISS-06: Better handled by a one-time SQL migration for existing data cleanup
->
-> **Resolution:** One-time cleanup of legacy viewer accounts via SQL migration.
-> Bulk actions will be properly scoped in Sprint 13+ **only if needed**, with:
->
-> - Full FR (Functional Requirements) spec
-> - Server-side batch API endpoint (single transaction)
-> - Service-role authorization with audit logging
-> - Confirmation dialogs with explicit count + action preview
-> - Undo/soft-delete instead of permanent delete
->
-> See also: `docs/backend/SECURE-CODING-REVIEW.md`
+> - **Không thêm D3.js** — dùng `recharts` cho dashboard, cây hiện tại giữ nguyên SVG
+> - **PDF Export là beta** — ghi rõ giới hạn với cây >100 nodes
+> - **Mỗi tính năng phải có fallback Desktop** (offline, no external API)
+> - **Không thêm AI dependency** trong sprint này
 
 ---
 
-## Sprint 14 — Thông báo & Nhắc nhở (v2.6.0) 📋
+## Sprint 14 — GEDCOM Export + Duplicate Detection + Elderly Mode (v2.6.0) ✅
 
-**Status:** Planned
-**Goal:** Email nhắc ngày giỗ, thông báo sự kiện mới
-**Ước lượng:** ~4-6 giờ
+**Status:** Done
+**Goal:** Nâng cấp GEDCOM export, phát hiện trùng lặp, chế độ người cao tuổi
+**Ước lượng:** ~6-8 giờ
+
+> 💡 **CTO Review (2026-03-09):** GEDCOM chỉ Export trong sprint này (Import = XL, để sprint riêng).
+> Duplicate Detection chỉ detection + admin review UI, không auto-merge.
+> Elderly Mode lên P1 vì target audience chính là người cao tuổi.
 
 ### S14 Tasks
 
 | # | Task | Est. | Owner |
 | --- | --- | --- | --- |
-| S14-01 | Email service: Supabase Edge Function + Resend/SendGrid | 60m | @dev |
-| S14-02 | DB: Bảng `notification_preferences` (user_id, type, enabled) | 15m | @dev |
-| S14-03 | Giỗ reminders: Cron job gửi email 3 ngày trước ngày giỗ | 60m | @dev |
-| S14-04 | Event alerts: Thông báo sự kiện mới, bài viết mới | 30m | @dev |
-| S14-05 | Preferences page: UI cài đặt on/off per notification type | 30m | @dev |
-| S14-06 | In-app notifications: Bell icon + dropdown (optional) | 45m | @dev |
+| S14-01 | GEDCOM: Nâng cấp export 5.5.1 → 7.0 + Vietnamese extensions (Quá Kế) | 60m | @dev |
+| S14-02 | Duplicate Detection: `duplicate-detection.ts` — Vietnamese name NFD + Levenshtein + blocking strategy | 90m | @dev |
+| S14-03 | Duplicate Detection: Admin review queue UI `/admin/duplicates` | 60m | @dev |
+| S14-04 | Elderly Mode: Font size toggle (CSS custom property) + simplified view mode | 45m | @dev |
+| S14-05 | Elderly Mode: Danh sách thay vì cây cho người cao tuổi | 30m | @dev |
+| S14-06 | Desktop: Đảm bảo tất cả tính năng hoạt động offline | 30m | @dev |
 | S14-07 | Build & verify | 15m | @dev |
 
 ---
 
-## Sprint 15 — Export/Import & Đồng bộ (v2.7.0) 📋
+## Sprint 15 — Góc giao lưu (v2.5.0) ✅
 
-**Status:** Planned
-**Goal:** Chuyển dữ liệu Desktop ↔ Web, GEDCOM import, CSV export
-**Ước lượng:** ~4-6 giờ
+**Status:** Done
+**Goal:** Không gian chia sẻ cho người trẻ + Việt kiều — gửi ảnh quê, giao lưu
+**Ước lượng:** ~6-8 giờ
+**Spec:** [SPRINT-13-SPEC-FEED-DEFERRED.md](./SPRINT-13-SPEC-FEED-DEFERRED.md)
+
+> 💡 **Từ phản hồi người dùng:** "Người trẻ cũng nhiều, đi khắp trong nước, có cả nước ngoài.
+> Có box giao lưu thi thoảng gửi cái ảnh ở quê cho người xa nhà."
+> 
+> **Note:** Spec chi tiết đã có sẵn (814 dòng), được chuyển từ Sprint 13 cũ.
 
 ### S15 Tasks
 
 | # | Task | Est. | Owner |
 | --- | --- | --- | --- |
-| S15-01 | ZIP export: DB + media → .zip file (Desktop) | 60m | @dev |
-| S15-02 | ZIP import: Restore từ .zip file | 60m | @dev |
-| S15-03 | GEDCOM import: Parse .ged → tạo people + families | 90m | @dev |
-| S15-04 | CSV export: Danh sách thành viên → Excel/CSV | 30m | @dev |
-| S15-05 | Desktop → Web sync: Guide + migration script | 30m | @dev |
-| S15-06 | Build & verify | 15m | @dev |
+| S15-01 | DB: Bảng `posts` (author_id, content, images[], created_at) + RLS | 30m | @dev |
+| S15-02 | DB: Bảng `post_comments` + `post_likes` | 30m | @dev |
+| S15-03 | Types + Data layer + Hooks | 60m | @dev |
+| S15-04 | Feed page: `/feed` — timeline, create post, multi-image upload | 90m | @dev |
+| S15-05 | Comments + Reactions UI | 60m | @dev |
+| S15-06 | Admin: Moderation — ẩn/xóa bài không phù hợp | 30m | @dev |
+| S15-07 | Desktop: SQLite tables + migrations | 30m | @dev |
+| S15-08 | Build & verify | 15m | @dev |
 
 ---
 
-## Sprint 16+ — Nhà thờ họ & Cộng đồng (v3.0.0) 📋
+## Sprint 16 — Thông báo & Nhắc nhở (v2.8.0) ✅
 
-**Status:** Future — Q2-Q3 2026
+**Status:** Done
+**Goal:** Email nhắc ngày giỗ, thông báo sự kiện mới
+**Ước lượng:** ~4-6 giờ
+
+### S16 Tasks
+
+| # | Task | Est. | Owner |
+| --- | --- | --- | --- |
+| S16-01 | Email service: Supabase Edge Function + Resend/SendGrid | 60m | @dev |
+| S16-02 | DB: Bảng `notification_preferences` (user_id, type, enabled) | 15m | @dev |
+| S16-03 | Giỗ reminders: Cron job gửi email 3 ngày trước ngày giỗ | 60m | @dev |
+| S16-04 | Event alerts: Thông báo sự kiện mới, bài viết mới | 30m | @dev |
+| S16-05 | Preferences page: UI cài đặt on/off per notification type | 30m | @dev |
+| S16-06 | In-app notifications: Bell icon + dropdown (optional) | 45m | @dev |
+| S16-07 | Build & verify | 15m | @dev |
+
+---
+
+## Sprint 17 — Export/Import & Đồng bộ (v2.9.0) ✅
+
+**Status:** Done
+**Goal:** GEDCOM import, CSV export, đồng bộ Desktop ↔ Web
+**Ước lượng:** ~4-6 giờ
+
+> **Note:** GEDCOM export đã hoàn thành (Sprint 5), nâng cấp 7.0 ở Sprint 14.
+> Sprint này tập trung vào **import** + CSV + sync.
+
+### S17 Tasks
+
+| # | Task | Est. | Owner |
+| --- | --- | --- | --- |
+| S17-01 | GEDCOM import: Parse .ged → tạo people + families (XL effort) | 120m | @dev |
+| S17-02 | CSV export: Danh sách thành viên → Excel/CSV | 30m | @dev |
+| S17-03 | Desktop → Web sync: Guide + migration script | 30m | @dev |
+| S17-04 | Build & verify | 15m | @dev |
+
+---
+
+## Sprint 18 — Nhà thờ họ & Cộng đồng (v3.0.0) ✅
+
+**Status:** Done
 **Goal:** Mở rộng cho cộng đồng rộng hơn
 
 ### Features (chưa chi tiết)
@@ -1367,6 +1429,8 @@ frontend/
 | --- | --- | --- |
 | **Nhà thờ họ** | Thông tin, bản đồ, ảnh 360°, lịch sử | P2 |
 | **Đa ngôn ngữ** | English UI cho Việt kiều (next-intl) | P2 |
+| **AI Search / Hỏi đáp** | NLP tìm kiếm + hỏi đáp về gia phả (cần business case rõ) | P2 |
+| **Radial Tree** | Cây tròn optional view (polar transform, không dùng D3.js) | P2 |
 | **Cross-clan** | Kết nối liên dòng họ, shared events | P3 |
 | **Multi-tenant SaaS** | Nhiều dòng họ trên 1 instance — tenant isolation, onboarding, billing | P3 |
 | **PWA Mobile** | Progressive Web App cho điện thoại | P2 |
@@ -1381,6 +1445,11 @@ frontend/
 > - Custom branding per tenant (tên dòng họ, logo, màu sắc)
 > - Billing & subscription (nếu SaaS thương mại)
 > - Admin dashboard per tenant vs super-admin cross-tenant
+>
+> **AI & Visualization Note (2026-03-09, CTO):**
+> AI Search (#4) và Radial Tree (#5) đã phê duyệt nhưng để sau Sprint 17.
+> AI cần business case rõ hơn + external API cost analysis.
+> Radial tree nên implement polar transform tự viết, tránh thêm D3.js (~200KB).
 
 ---
 

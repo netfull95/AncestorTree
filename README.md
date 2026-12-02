@@ -37,6 +37,7 @@ Phần mềm quản lý gia phả điện tử giúp gìn giữ và truyền th�
 - **Chạy offline** - Supabase CLI + Docker, không cần tài khoản cloud
 - **Dữ liệu demo** - 18 thành viên 5 đời sẵn sàng sau `pnpm local:setup`
 - **Zero code change** - Cùng code base, chỉ khác env vars
+- **Supabase CLI v2.76+** - Tương thích cả format mới (box-drawing table) và cũ (plain text)
 
 ### Security (v1.7)
 - **Middleware bảo vệ toàn bộ** - Tất cả trang `(main)` yêu cầu đăng nhập, không chỉ `/admin`
@@ -88,15 +89,35 @@ Phần mềm quản lý gia phả điện tử giúp gìn giữ và truyền th�
 - **Middleware fail-closed** - Lỗi/timeout → chặn truy cập (không fail-open)
 - **Client-side guard** - VerificationGuard trong layout bảo vệ client-side navigation
 
-### Hồ sơ, MFA & Sao lưu (v2.4)
+### Hồ sơ, MFA & Sao lưu (v2.4.1)
 
 - **Hồ sơ tài khoản** - `/settings/profile`: xem & sửa tên hiển thị, đổi mật khẩu, avatar
 - **Bảo mật MFA (TOTP)** - `/settings/security`: bật/tắt Google Authenticator, quét QR, nhập OTP 6 số
 - **Sao lưu & Phục hồi** - `/admin/backup`: xuất 13 bảng ra ZIP, nhập lại 1-click, tự động lịch sao lưu
 - **Quản lý tài khoản nâng cao** - Admin khoá/mở khoá, xoá tài khoản vĩnh viễn, duyệt xác nhận
+- **Bulk Admin Actions** - Checkbox chọn nhiều, xác nhận/khoá/xoá hàng loạt với Promise.allSettled
 - **Cài đặt dòng họ (động)** - Sửa tên, năm thành lập, nguồn gốc trực tiếp trong admin (không cần env vars)
 - **Rate limiting** - Giới hạn đăng nhập/đăng ký (20/phút login, 10/phút register, 6/5 phút forgot-password)
 - **Docker** - Dockerfile + docker-compose.yml, 1 lệnh `docker compose up` là chạy
+
+### Cộng đồng & Nâng cao (v2.5)
+
+- **Góc giao lưu** - Feed bài viết, bình luận, thả tim, upload ảnh (tối đa 5/bài), lọc theo loại, moderation
+- **Tìm quan hệ** - BFS pathfinding giữa 2 thành viên + Vietnamese relationship labels
+- **Thống kê nâng cao** - Dashboard biểu đồ (phân bố đời, giới tính, còn sống/mất) với Recharts
+- **Xuất PDF** - Export tree viewport ra PDF (html2canvas + jsPDF, beta)
+- **GEDCOM 7.0 Export** - Nâng cấp từ 5.5.1, hỗ trợ Vietnamese extensions (Quá Kế)
+- **GEDCOM Import** - Parse .ged 5.5.1/7.0 → tạo people + families tự động
+- **CSV Export** - Xuất danh sách thành viên ra Excel/CSV
+- **Phát hiện trùng lặp** - Thuật toán Levenshtein + Vietnamese NFD normalization
+- **Chế độ người cao tuổi** - Font size toggle + simplified list view
+- **Thông báo** - Bell icon + 6 loại thông báo + DB triggers (không insert trực tiếp)
+- **Trang Hội đồng** - `/council`: thông tin ban quản trị, lịch sử, sứ mệnh dòng họ (public)
+- **Trang Nhà thờ họ** - `/ancestral-hall`: gallery ảnh, lịch tế lễ, bản đồ OpenStreetMap (public)
+- **Đăng ký thành viên** - `/register-member`: form 12 trường + honeypot anti-spam + rate limit
+- **Admin duyệt đơn** - `/admin/registrations`: duyệt/từ chối/xoá đơn ghi danh
+- **Tìm kiếm thông minh** - Fuzzy search (Fuse.js) hỗ trợ dấu tiếng Việt
+- **SEO hoàn chỉnh** - Sitemap động, robots.txt, Open Graph cho 4 trang public
 
 ## Tech Stack
 
@@ -112,17 +133,37 @@ Phần mềm quản lý gia phả điện tử giúp gìn giữ và truyền th�
 
 ## Quick Start
 
+### One-line Install (khuyên dùng)
+
+> Cần: Docker Desktop đang chạy + Node.js 18+. Script tự cài pnpm & Supabase CLI nếu thiếu.
+
+**macOS / Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Minh-Tam-Solution/AncestorTree/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/Minh-Tam-Solution/AncestorTree/main/install.ps1 | iex
+```
+
+Xong → `cd AncestorTree/frontend && pnpm dev` → mở [http://localhost:4000](http://localhost:4000)
+
+Demo login: `admin@giapha.local` / `admin123`
+
 ### Option A: Desktop App (dành cho người dùng phổ thông)
 
 > **Code Signing Pending** — Bản desktop đang chờ Apple Developer Certificate.
 > Khi có code sign, bản cài đặt sẽ được phát hành tại [GitHub Releases](https://github.com/Minh-Tam-Solution/AncestorTree/releases).
-> Hiện tại, vui lòng sử dụng Option B hoặc C.
+> Hiện tại, vui lòng sử dụng One-line Install hoặc Option B/C.
 
 See [docs/04-build/INSTALLATION-GUIDE.md](./docs/04-build/INSTALLATION-GUIDE.md) for detailed instructions.
 
-### Option B: Local Development (no cloud account needed)
+### Option B: Local Development (manual)
 
-> Requires Docker Desktop + Supabase CLI
+> Requires Docker Desktop + Node.js 18+ + pnpm + Supabase CLI
 
 ```bash
 git clone https://github.com/Minh-Tam-Solution/AncestorTree.git
@@ -187,9 +228,13 @@ AncestorTree/
 │   │   │       ├── events/         # Lịch sự kiện
 │   │   │       ├── fund/           # Quỹ khuyến học
 │   │   │       ├── documents/       # Kho tài liệu (v2.2)
+│   │   │       ├── feed/           # Góc giao lưu (v2.5)
 │   │   │       ├── help/           # Hướng dẫn sử dụng (v2.2)
+│   │   │       ├── notifications/ # Thông báo (v2.5)
 │   │   │       ├── people/         # Quản lý thành viên
-│   │   │       ├── settings/       # Hồ sơ + Bảo mật MFA (v2.4)
+│   │   │       ├── relationship/  # Tìm quan hệ (v2.5)
+│   │   │       ├── settings/       # Hồ sơ + Bảo mật MFA (v2.4.1)
+│   │   │       ├── stats/         # Thống kê (v2.5)
 │   │   │       ├── tree/           # Cây gia phả
 │   │   │       └── admin/          # Admin panel
 │   │   ├── components/             # React components
@@ -212,14 +257,20 @@ AncestorTree/
 │           ├── 20260227000007_storage_update_mime_types.sql
 │           ├── 20260228000008_sprint12_privacy_verification.sql
 │           ├── 20260228000009_user_management.sql
-│           └── 20260301000010_clan_settings.sql
+│           ├── 20260301000010_clan_settings.sql
+│           ├── 20260310000011_sprint13_search_stats.sql
+│           ├── 20260310000012_sprint14_gedcom_duplicate_elderly.sql
+│           ├── 20260312000013_sprint15_feed.sql
+│           ├── 20260315000016_sprint16_notifications.sql
+│           ├── 20260317000017_sprint17_export_import.sql
+│           └── 20260320000018_sprint18_registrations.sql
 ├── desktop/                        # Electron desktop app (Sprint 9)
 │   ├── electron/                   # Main process (main.ts, server.ts, preload.ts)
 │   ├── build/                      # App icons (icns, ico, png)
 │   ├── migrations/                 # SQLite versioned migrations + seed data
 │   ├── electron-builder.yml        # Cross-platform build config
 │   └── package.json                # Electron + sql.js deps
-├── docker-compose.yml              # Docker deployment (v2.4)
+├── docker-compose.yml              # Docker deployment (v2.5)
 ├── .sdlc-config.json               # SDLC configuration
 ├── CLAUDE.md                       # AI assistant guidelines
 └── README.md
@@ -227,7 +278,7 @@ AncestorTree/
 
 ## Database
 
-15 tables across 6 layers:
+22 tables across 9 layers:
 
 | Layer | Tables | Description |
 |-------|--------|-------------|
@@ -236,7 +287,10 @@ AncestorTree/
 | Culture (v1.3) | `achievements`, `fund_transactions`, `scholarships`, `clan_articles` | Vinh danh, quỹ, hương ước |
 | Ceremony (v1.4) | `cau_duong_pools`, `cau_duong_assignments` | Phân công cầu đương lễ, tết |
 | Documents (v2.2) | `clan_documents` | Kho tài liệu dòng họ |
-| Settings (v2.3) | `clan_settings` | Cấu hình tên dòng họ |
+| Settings (v2.3) | `clan_settings` | Cấu hình dòng họ + council + ceremonies |
+| Feed (v2.5) | `posts`, `post_likes`, `post_comments` | Góc giao lưu dòng họ |
+| Notifications (v2.5) | `notifications` | Thông báo realtime (trigger-only insert) |
+| Registration (v2.5) | `member_registrations` | Đơn ghi danh thành viên |
 
 All tables have Row Level Security (RLS) policies with 4 roles.
 
@@ -271,19 +325,26 @@ v2.2.0 Documents [##########] Done - Kho tài liệu + In-App Help guide
 v2.2.1 Security  [##########] Done - Security patch + Clan name config + Settings page
 v2.3.0 Privacy   [##########] Done - Xác nhận thành viên + Sub-admin + Privacy controls
 v2.4.0 Profile   [##########] Done - Hồ sơ + MFA + Sao lưu + Docker + Rate limiting
-v3.0.0 Community [----------] Future - Nhà thờ họ, Notifications, Cross-clan
+v2.4.1 BulkAdmin [##########] Done - Bulk actions + Supabase CLI v2.76+ fix
+v2.5.0 Community [##########] Done - Góc giao lưu + Thống kê + GEDCOM 7.0 + Thông báo + Nhà thờ họ + SEO
 ```
 
 ## For Your Own Clan
 
 AncestorTree is designed for **any Vietnamese family**:
 
-### Cách nhanh nhất (Local Development)
+### Cách nhanh nhất (1 lệnh)
+
+**macOS / Linux:**
 
 ```bash
-git clone https://github.com/Minh-Tam-Solution/AncestorTree.git
-cd AncestorTree/frontend
-pnpm install && pnpm local:setup && pnpm dev
+curl -fsSL https://raw.githubusercontent.com/Minh-Tam-Solution/AncestorTree/main/install.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://raw.githubusercontent.com/Minh-Tam-Solution/AncestorTree/main/install.ps1 | iex
 ```
 
 Login: `admin@giapha.local` / `admin123` — Tổng thời gian: **10 phút**. Chi phí: **$0**.
