@@ -52,6 +52,8 @@ import { useMultiplayer } from './multiplayer/use-multiplayer';
 import { MultiplayerHud } from './multiplayer/multiplayer-hud';
 import { SPAWN } from './layout-data';
 import { onGameEvent } from './game-events';
+import { useOutdoor } from './outdoor/use-outdoor';
+import { OutdoorHud } from './outdoor/outdoor-hud';
 
 const TempleCanvas = dynamic(() => import('./temple-canvas').then((m) => m.TempleCanvas), {
   ssr: false,
@@ -90,8 +92,13 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
   const [inTemple, setInTemple] = useState(false);
   const controls = useRef<ControlState>(createControlState());
   const localPlayer = useRef(createLocalPlayerState(SPAWN[0], SPAWN[1]));
-  const multiplayer = useMultiplayer({ enabled: started, config, local: localPlayer });
+  const outdoor = useOutdoor(started, config, localPlayer);
+  const multiplayer = useMultiplayer({ enabled: started && outdoor.mode === 'shared', config, local: localPlayer });
+  const holdOutdoor = outdoor.hold;
+  const activityControls = !inTemple && (!!outdoor.snapshot?.self?.station || outdoor.context.swimming || outdoor.context.release || !!outdoor.context.near);
   const drag = useRef<{ id: number; x: number; y: number; touch: boolean } | null>(null);
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinchDistance = useRef<number | null>(null);
   const coarse = useCoarsePointer();
   const paused = phase !== 'play' || activeId !== null || ritual !== null;
 
@@ -107,12 +114,13 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
   // Stop all movement input while paused (dialog / customiser open).
   useEffect(() => {
     if (!paused) return;
+    holdOutdoor(false);
     const c = controls.current;
     c.keys.clear();
     c.joyX = 0;
     c.joyY = 0;
-    drag.current = null;
-  }, [paused]);
+    drag.current = null; touches.current.clear(); pinchDistance.current = null;
+  }, [paused, holdOutdoor]);
 
   // Inside / outside the worship hall (emitted by <Player> only when it changes).
   useEffect(() => onGameEvent('player-zone', ({ inTemple: inside }) => setInTemple(inside)), []);
@@ -129,6 +137,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
         e.preventDefault();
       } else if (isActionKey(e.code)) {
         e.preventDefault();
+        if (activityControls) return;
         const action = actionForKey(e.code, inTemple);
         if (action && !e.repeat) requestAction(c, action);
       } else if (e.code === PHOTO_KEY) {
@@ -154,18 +163,37 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
     };
-  }, [paused, nearId, onInteract, inTemple]);
+  }, [paused, nearId, onInteract, inTemple, activityControls]);
 
   // Camera orbit: mouse drag anywhere (desktop), one-finger drag on the right half (mobile).
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (paused || drag.current) return;
+    if (paused) return;
     const touch = e.pointerType !== 'mouse';
+    if (touch) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if (touches.current.size === 2) {
+        const [a, b] = [...touches.current.values()];
+        pinchDistance.current = Math.hypot(a.x - b.x, a.y - b.y); drag.current = null; return;
+      }
+    }
+    if (drag.current) return;
     if (!touch && e.button !== 0) return;
     if (touch && e.clientX < window.innerWidth / 2) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, touch };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (paused) return;
+    if (touches.current.has(e.pointerId)) {
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.current.size >= 2) {
+        const [a, b] = [...touches.current.values()];
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinchDistance.current && distance > 8) controls.current.distance = clamp(controls.current.distance * pinchDistance.current / distance, DISTANCE_MIN, DISTANCE_MAX);
+        pinchDistance.current = distance; return;
+      }
+    }
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     const k = d.touch ? 0.008 : 0.005;
@@ -176,6 +204,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     d.y = e.clientY;
   };
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    touches.current.delete(e.pointerId); pinchDistance.current = null;
     if (drag.current?.id === e.pointerId) drag.current = null;
   };
 
@@ -219,28 +248,31 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
           onRitualComplete={onRitualComplete}
           localPlayer={localPlayer}
           remotePlayers={multiplayer.store}
+          outdoor={outdoor.runtime}
+          outdoorSnapshot={outdoor.snapshot}
         />
       )}
 
       {/* HUD */}
       {phase === 'play' && (
         <>
-          <MultiplayerHud multiplayer={multiplayer} config={config} paused={paused} />
+          {outdoor.mode === 'shared' && <MultiplayerHud multiplayer={multiplayer} config={config} paused={paused} />}
+          <OutdoorHud game={outdoor} paused={paused} inTemple={inTemple} />
           <div className="absolute left-3 top-3 z-20 flex gap-2" onPointerDown={(e) => e.stopPropagation()}>
-            <Button asChild size="sm" variant="secondary" className="bg-white/85 shadow">
+            <Button asChild size="sm" variant="secondary" className={`bg-white/85 shadow ${coarse ? 'h-11 w-11 p-0' : ''}`}>
               <Link href="/">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Thoát
+                <span className={coarse ? 'sr-only' : undefined}>Thoát</span>
               </Link>
             </Button>
-            <Button size="sm" variant="secondary" className="bg-white/85 shadow" onClick={() => setPhase('customize')}>
+            <Button size="sm" variant="secondary" className={`bg-white/85 shadow ${coarse ? 'h-11 w-11 p-0' : ''}`} onClick={() => setPhase('customize')}>
               <UserRound className="h-4 w-4" aria-hidden="true" />
-              Nhân vật
+              <span className={coarse ? 'sr-only' : undefined}>Nhân vật</span>
             </Button>
             <Button
               size="sm"
               variant="secondary"
-              className="bg-white/85 shadow"
+              className={`bg-white/85 shadow ${coarse ? 'h-11 w-11 p-0' : ''}`}
               title={coarse ? undefined : 'Chụp ảnh (phím P)'}
               onClick={(e) => {
                 capturePhoto(controls.current);
@@ -248,16 +280,16 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
               }}
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
-              Chụp ảnh
+              <span className={coarse ? 'sr-only' : undefined}>Chụp ảnh</span>
             </Button>
           </div>
 
-          <ActionBar
-            disabled={paused}
+          {!activityControls && <ActionBar
+            disabled={paused || !!outdoor.snapshot?.self?.station}
             coarse={coarse}
             inTemple={inTemple}
             onAction={(a) => requestAction(controls.current, a)}
-          />
+          />}
 
           {nearLabel && !paused && (
             <div className="pointer-events-none absolute inset-x-0 bottom-36 z-20 flex justify-center md:bottom-16">
@@ -286,8 +318,8 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
             </>
           ) : (
             <p className="pointer-events-none absolute bottom-3 left-3 z-20 rounded bg-black/45 px-3 py-1.5 text-xs text-white">
-              {inTemple
-                ? 'WASD: di chuyển · Kéo chuột: xoay · Cuộn: thu phóng · E: xem · 1/2/3: vái/quỳ lạy/chào · P: chụp ảnh'
+              {activityControls ? 'WASD: di chuyển / bơi · Dùng nút hoạt động bên phải · P: chụp ảnh' : inTemple
+                ? 'WASD: di chuyển · Kéo chuột: xoay · Cuộn: thu phóng · E: xem · 1/2/3: thắp hương/vái/quỳ lạy · P: chụp ảnh'
                 : 'WASD: di chuyển · Kéo chuột: xoay · Cuộn: thu phóng · E: xem · Cách: nhảy · 1/2/3/4: vẫy tay/chào/ngồi/vái · P: chụp ảnh'}
             </p>
           )}
@@ -331,6 +363,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
               ))}
             </div>
             <DialogFooter>
+              {activeId === 'incense' && <Button onClick={() => { setActiveId(null); requestAction(controls.current, 'incense'); }}>Thắp hương tưởng nhớ</Button>}
               <Button onClick={() => setActiveId(null)}>Đóng</Button>
             </DialogFooter>
           </DialogContent>

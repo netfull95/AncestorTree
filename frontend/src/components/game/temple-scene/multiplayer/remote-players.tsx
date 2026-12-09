@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CharacterModel } from '../../character-model';
+import { ActivityProp } from '../outdoor/outdoor-scene';
 import {
   AGE_PROPORTIONS,
   characterLookKey,
@@ -144,6 +145,7 @@ function RemotePlayer({
   return (
     <group ref={group} visible={false}>
       <CharacterModel config={config} moving={pose.moving} speed={pose.speed} action={pose.action} />
+      <ActivityProp action={pose.action} />
       <sprite position={[0, headY + 0.28, 0]} scale={[nameTag.w * PX, nameTag.h * PX, 1]} renderOrder={10}>
         <spriteMaterial map={nameTag.texture} transparent depthWrite={false} />
       </sprite>

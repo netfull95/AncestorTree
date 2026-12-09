@@ -38,19 +38,20 @@ export const QUY_LAY_BOWS_START = 1.3;
 export const QUY_LAY_BOW_PERIOD = 1.6;
 export const QUY_LAY_DURATION = QUY_LAY_BOWS_START + RITUAL_BOW_COUNT * QUY_LAY_BOW_PERIOD + 1.2; // 7.3 s
 
-export type RitualAction = Extract<PlayerAction, 'vai' | 'quy-lay'>;
+export const INCENSE_DURATION = 10;
+export type RitualAction = Extract<PlayerAction, 'vai' | 'quy-lay' | 'incense'>;
 
 export function isRitualAction(a: PlayerAction): a is RitualAction {
-  return a === 'vai' || a === 'quy-lay';
+  return a === 'vai' || a === 'quy-lay' || a === 'incense';
 }
 
 export function ritualDuration(a: RitualAction): number {
-  return a === 'vai' ? VAI_DURATION : QUY_LAY_DURATION;
+  return a === 'incense' ? INCENSE_DURATION : a === 'vai' ? VAI_DURATION : QUY_LAY_DURATION;
 }
 
 /** Time (s) after which a ritual may be cancelled by moving (= end of the first bow). */
 export function ritualCancelableAt(a: RitualAction): number {
-  return a === 'vai' ? VAI_BOWS_START + VAI_BOW_PERIOD : QUY_LAY_BOWS_START + QUY_LAY_BOW_PERIOD;
+  return a === 'incense' ? 3 : a === 'vai' ? VAI_BOWS_START + VAI_BOW_PERIOD : QUY_LAY_BOWS_START + QUY_LAY_BOW_PERIOD;
 }
 
 /** Pose weights (0..1) of a ritual at time t. */
@@ -76,7 +77,14 @@ export function ritualPoseAt(action: PlayerAction, t: number, out: RitualPose): 
   out.bow = 0;
   out.kneel = 0;
   out.prost = 0;
-  if (action === 'vai') {
+  if (action === 'incense') {
+    out.clasp = ss(1, 2, t) * (1 - ss(8.3, 9.7, t));
+    const u = t - 3;
+    if (u >= 0 && u < 3.6) {
+      const k = u % 1.2;
+      out.bow = ss(0, 0.5, k) * (1 - ss(0.65, 1.15, k));
+    }
+  } else if (action === 'vai') {
     const D = VAI_DURATION;
     out.clasp = ss(0, 0.5, t) * (1 - ss(D - 0.5, D - 0.05, t));
     const u = t - VAI_BOWS_START;

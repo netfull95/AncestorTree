@@ -5,7 +5,7 @@
  *              swimming koi + water jar, stone benches. (Shade-net trellis removed 2026-12-08 —
  *              it blocked the yard.)
  * @version 1.2.0
- * @updated 2026-12-08
+ * @updated 2026-12-09
  */
 'use client';
 
@@ -129,7 +129,7 @@ const OUTER_TREES: [number, number, number][] = [
   [wx(14), wz(560), 1.1],
   ...Array.from({ length: 18 }, (_, i): [number, number, number] => {
     const a = (i / 18) * Math.PI * 2;
-    const r = 30 + (i % 3) * 4;
+    const r = 47 + (i % 3) * 4;
     return [Math.cos(a) * r, Math.sin(a) * r * 0.9 - 2, 2 + (i % 4) * 0.5];
   }),
 ];

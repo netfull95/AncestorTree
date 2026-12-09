@@ -28,9 +28,9 @@ export const INTERACTION_CONTENT: Partial<Record<InteractionPointId, Interaction
   incense: {
     title: 'Thắp hương',
     paragraphs: [
-      'Sửa sang y phục cho chỉnh tề, giữ lòng thanh tịnh.',
-      'Thắp hương số lẻ — thường là 1 hoặc 3 nén. Hai tay cầm hương ngang trán, vái 3 vái.',
-      '(Nội dung thắp hương đầy đủ sẽ được bổ sung sau.)',
+      'Nén hương gợi lòng biết ơn ông bà, tổ tiên và nhắc con cháu nhớ về cội nguồn, công sinh thành, dưỡng dục.',
+      'Trong game, nhân vật châm một nén hương, nâng hương, vái rồi nhẹ nhàng dâng hương. Động tác chậm rãi cùng nhịp thở tự nhiên có thể giúp lòng lắng lại, dành một khoảng yên tĩnh để tưởng nhớ người thân.',
+      'Vái thể hiện sự kính trọng; quỳ lạy thể hiện lòng thành và sự khiêm nhường. Nghi thức thực tế tùy nếp nhà, không lấy số nén hương hay số lần lễ để đo lòng hiếu kính.',
     ],
   },
   // TODO: placeholder — real content once the user describes the side altars

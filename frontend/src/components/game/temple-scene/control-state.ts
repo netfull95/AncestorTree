@@ -5,7 +5,7 @@
  *              and the R3F frame loop. Kept in a ref to avoid React re-renders per frame.
  *              Also carries one-shot requests (action buttons/keys, photo capture) that the
  *              player's frame loop consumes. Action keys depend on the zone: outside Space / 1-4 =
- *              nhảy / vẫy tay / chào / ngồi / vái; inside the worship hall 1 / 2 / 3 = vái / quỳ lạy / chào.
+ *              nhảy / vẫy tay / chào / ngồi / vái; inside the worship hall 1 / 2 / 3 = thắp hương / vái / quỳ lạy.
  * @version 1.2.0
  * @updated 2026-12-09
  */
@@ -35,7 +35,7 @@ export interface ControlState {
 export const PITCH_MIN = 0.08;
 export const PITCH_MAX = 1.25;
 export const DISTANCE_MIN = 2.5;
-export const DISTANCE_MAX = 10;
+export const DISTANCE_MAX = 40;
 
 export function createControlState(): ControlState {
   return {
@@ -53,6 +53,11 @@ export function createControlState(): ControlState {
 /** Queue an action (jump / wave / greet / sit toggle) for the player's next frame. */
 export function requestAction(c: ControlState, action: Exclude<PlayerAction, 'none'>): void {
   c.pendingAction = action;
+}
+
+/** Look north from the spectator area after an outdoor round. */
+export function faceFinishedGame(c: ControlState): void {
+  c.yaw = 0;
 }
 
 /** Queue a screenshot of the 3D view; `done` receives the PNG blob. */
@@ -87,14 +92,14 @@ export const ACTION_KEYS: Readonly<Record<string, Exclude<PlayerAction, 'none'>>
   Numpad4: 'vai',
 };
 
-/** Keyboard shortcuts inside the worship hall (1/2/3 = vái / quỳ lạy / chào; Space does nothing). */
+/** Keyboard shortcuts inside the worship hall (1/2/3 = thắp hương / vái / quỳ lạy; Space does nothing). */
 export const TEMPLE_ACTION_KEYS: Readonly<Record<string, Exclude<PlayerAction, 'none'>>> = {
-  Digit1: 'vai',
-  Numpad1: 'vai',
-  Digit2: 'quy-lay',
-  Numpad2: 'quy-lay',
-  Digit3: 'greet',
-  Numpad3: 'greet',
+  Digit1: 'incense',
+  Numpad1: 'incense',
+  Digit2: 'vai',
+  Numpad2: 'vai',
+  Digit3: 'quy-lay',
+  Numpad3: 'quy-lay',
 };
 
 /** Action for a key code in the current zone (null when the key has no action there). */

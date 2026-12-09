@@ -101,7 +101,7 @@ export function stepChibi(rig: ChibiRig, a: ChibiAnimState, input: ChibiFrameInp
   a.greet = smoothTo(a.greet, action === 'greet' ? 1 : 0, RATE.emote, dt);
   // Rituals are timed: follow the timeline closely, ease out gently when cancelled.
   const rp = ritualPoseAt(action, a.actionTime, scratchPose);
-  const ritualOn = action === 'vai' || action === 'quy-lay';
+  const ritualOn = action === 'vai' || action === 'quy-lay' || action === 'incense';
   a.clasp = smoothTo(a.clasp, rp.clasp, ritualOn ? RATE.ritual : RATE.release, dt);
   a.rbow = smoothTo(a.rbow, rp.bow, ritualOn ? RATE.ritual : RATE.release, dt);
   a.kneel = smoothTo(a.kneel, rp.kneel, ritualOn ? RATE.ritual : RATE.rise, dt);
@@ -293,4 +293,61 @@ export function stepChibi(rig: ChibiRig, a: ChibiAnimState, input: ChibiFrameInp
       bz * (1 + 0.4 * tuck) + Math.sin(ph) * 0.08 * walk,
     );
   }
+
+  // Outdoor activities share the same rig and animation identifiers over Realtime.
+  // A released hold uses a stationary braced pose, not a walking cycle.
+  const active = input.speed > 0.2;
+  const pulse = active ? Math.sin(a.time * 5) : 0;
+  if (action === 'swim') {
+    // Breaststroke: both arms sweep together, legs draw up then kick out symmetrically.
+    const stroke = (Math.sin(a.time * 2.6) + 1) / 2;
+    rig.spine.rotation.x = 0.8;
+    setLimb(rig.armL, -1.65 + stroke * 0.8, 0.15 + stroke * 0.9, -0.25 - stroke * 0.65);
+    setLimb(rig.armR, -1.65 + stroke * 0.8, -0.15 - stroke * 0.9, -0.25 - stroke * 0.65);
+    rig.legL.root.rotation.x = rig.legR.root.rotation.x = -stroke * 0.4;
+    rig.legL.root.rotation.z = stroke * 0.4;
+    rig.legR.root.rotation.z = -stroke * 0.4;
+    rig.legL.mid.rotation.x = rig.legR.mid.rotation.x = stroke * 0.85;
+  } else if (action === 'pull' || action === 'push') {
+    rig.spine.rotation.x = (action === 'pull' ? -0.22 : 0.25) + pulse * 0.08;
+    setLimb(rig.armL, -1.15 + pulse * 0.12, 0.1, -0.65);
+    setLimb(rig.armR, -1.15 + pulse * 0.12, -0.1, -0.65);
+    rig.legL.root.rotation.x = -0.3;
+    rig.legR.root.rotation.x = 0.25;
+    rig.legL.mid.rotation.x = 0.4;
+  } else if (action === 'swing') {
+    const bend = active ? (Math.sin(a.time * 2.5) + 1) * 0.14 : 0;
+    rig.body.position.y -= bend;
+    rig.legL.mid.rotation.x = rig.legR.mid.rotation.x = bend * 2;
+    setLimb(rig.armL, -0.9, 0.5, -0.3);
+    setLimb(rig.armR, -0.9, -0.5, -0.3);
+  } else if (action === 'incense') {
+    const t = a.actionTime;
+    if (t < 1.4) {
+      setLimb(rig.armL, -0.6, 0.15, -0.8);
+      setLimb(rig.armR, -0.8, -0.15, -0.9);
+      rig.head.rotation.x += 0.12;
+    } else if (t > 6.6 && t < 8.5) {
+      const reach = Math.sin((t - 6.6) / 1.9 * Math.PI);
+      setLimb(rig.armL, -0.9 - reach * 0.45, 0.12, -0.25);
+      setLimb(rig.armR, -0.9 - reach * 0.45, -0.12, -0.25);
+      rig.spine.rotation.x += reach * 0.2;
+    }
+  } else if (action === 'basket-fish') {
+    const bend = Math.sin(Math.min(1, a.actionTime / 1.8) * Math.PI);
+    rig.spine.rotation.x = bend * 0.65;
+    rig.spine.rotation.z = bend * -0.15;
+    setLimb(rig.armL, -0.8 + bend * 0.4, 0.15, -0.7);
+    setLimb(rig.armR, -0.8 + bend * 0.4, -0.35, -0.7);
+  } else if (action === 'fish') {
+    rig.spine.rotation.x = active ? -0.12 + pulse * 0.06 : 0.06;
+    setLimb(rig.armL, -0.95 + pulse * 0.22, 0.12, -0.9);
+    setLimb(rig.armR, -0.7, -0.2, -1.1 + (active ? Math.cos(a.time * 7) * 0.35 : 0));
+  } else if (action === 'catch-duck' || action === 'release') {
+    const lift = 0;
+    setLimb(rig.armL, -0.8 + lift, 0.1, -0.8);
+    setLimb(rig.armR, -0.8 + lift, -0.1, -0.8);
+    if (action === 'release') rig.spine.rotation.x = 0.45;
+  }
+  if (rig.cane && ['incense', 'swim', 'pull', 'push', 'swing', 'fish', 'basket-fish', 'catch-duck', 'release'].includes(action)) rig.cane.visible = false;
 }

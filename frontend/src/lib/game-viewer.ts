@@ -5,7 +5,7 @@
  *              auth cookie) and whether they are a verified clan member. The game itself is
  *              open to guests; only important features (posting, clan content) need an account.
  * @version 1.0.0
- * @updated 2026-12-08
+ * @updated 2026-12-09
  */
 
 import type { NextRequest } from 'next/server';
@@ -35,12 +35,12 @@ export async function getGameViewer(request: NextRequest): Promise<GameViewer | 
     const userId = result?.data.user?.id;
     if (!userId) return null;
 
-    const { data: profile } = await createServiceRoleClient()
+    const { data: profile, error: profileError } = await createServiceRoleClient()
       .from('profiles')
       .select('role, is_verified, is_suspended')
       .eq('user_id', userId)
       .maybeSingle();
-    if (profile?.is_suspended === true) return null;
+    if (profileError || !profile || profile.is_suspended === true) return null;
     const verified = profile?.is_verified === true || profile?.role === 'admin' || profile?.role === 'editor';
     return { userId, verified };
   } catch {

@@ -4,7 +4,7 @@
  * @description Souvenir room panel: tab "Ảnh lưu niệm" (gallery grid + lightbox) and tab
  *              "Sổ lưu bút" (latest approved entries + moderated signing form).
  * @version 1.1.0
- * @updated 2026-12-08
+ * @updated 2026-12-09
  */
 'use client';
 
@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { GameGalleryItem, GameGuestbookEntry } from '@/types';
 import type { InteractionPanelProps } from '../interaction-panels';
 import { loadGallery, loadGuestbook, submitGuestbook } from '../souvenir/souvenir-api';
-import { LoginGate } from './login-gate';
+import { LoginGate, useGameAccess } from './login-gate';
 
 export type SouvenirTab = 'gallery' | 'guestbook';
 
@@ -288,11 +288,13 @@ export function SouvenirRoomPanel({
   config,
   initialTab = 'gallery',
 }: InteractionPanelProps & { initialTab?: SouvenirTab }) {
+  const access = useGameAccess();
   const [tab, setTab] = useState<SouvenirTab>(initialTab);
   const [items, setItems] = useState<GameGalleryItem[] | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
 
   useEffect(() => {
+    if (!open || access !== 'member') return;
     let alive = true;
     loadGallery().then((list) => {
       if (alive) setItems(list);
@@ -300,7 +302,7 @@ export function SouvenirRoomPanel({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [open, access]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

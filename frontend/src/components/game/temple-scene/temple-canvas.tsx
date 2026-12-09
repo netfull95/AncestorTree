@@ -4,7 +4,7 @@
  * @description R3F Canvas for the temple grounds: lighting, ground/yard/road, buildings,
  *              props, NPC and the player. Client-only — load via next/dynamic (ssr: false).
  * @version 1.1.0
- * @updated 2026-12-03
+ * @updated 2026-12-09
  */
 'use client';
 
@@ -26,6 +26,10 @@ import type { RemotePlayersStore } from './multiplayer/use-multiplayer';
 import type { LocalPlayerState } from './player-state';
 import type { JossItemId } from './joss-paper-content';
 import { useYardTexture } from './textures';
+import { useGameAccess } from './panels/login-gate';
+import { OutdoorScene } from './outdoor/outdoor-scene';
+import type { OutdoorRuntime } from './outdoor/use-outdoor';
+import type { OutdoorSnapshot } from '@/lib/game-outdoor';
 
 const YARD_W = COMPOUND.maxX - COMPOUND.minX;
 const YARD_D = COMPOUND.maxZ - COMPOUND.minZ;
@@ -77,6 +81,8 @@ export interface TempleCanvasProps {
   /** Written by the player each frame (multiplayer sync reads it) */
   localPlayer: RefObject<LocalPlayerState>;
   remotePlayers: RefObject<RemotePlayersStore>;
+  outdoor: RefObject<OutdoorRuntime>;
+  outdoorSnapshot: OutdoorSnapshot | null;
 }
 
 export function TempleCanvas({
@@ -88,7 +94,10 @@ export function TempleCanvas({
   onRitualComplete,
   localPlayer,
   remotePlayers,
+  outdoor,
+  outdoorSnapshot,
 }: TempleCanvasProps) {
+  const galleryAllowed = useGameAccess() === 'member';
   return (
     <Canvas
       shadows="percentage"
@@ -106,14 +115,15 @@ export function TempleCanvas({
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0006}
         shadow-normalBias={0.04}
-        shadow-camera-left={-24}
-        shadow-camera-right={24}
+        shadow-camera-left={-42}
+        shadow-camera-right={44}
         shadow-camera-top={24}
         shadow-camera-bottom={-24}
         shadow-camera-near={1}
         shadow-camera-far={80}
       />
       <Ground />
+      <OutdoorScene player={localPlayer} runtime={outdoor} snapshot={outdoorSnapshot} />
       <Perimeter />
       <Gate />
       <Temple />
@@ -128,10 +138,10 @@ export function TempleCanvas({
       <OuterTrees />
       <CaretakerNpc />
       <GameBoards />
-      <SouvenirRoom />
+      <SouvenirRoom canViewGallery={galleryAllowed} />
       <AmbientLife player={localPlayer} />
       <RemotePlayers store={remotePlayers} />
-      <Player config={config} controls={controls} paused={paused} onNearChange={onNearChange} localState={localPlayer} />
+      <Player config={config} controls={controls} paused={paused} onNearChange={onNearChange} localState={localPlayer} outdoor={outdoor} />
     </Canvas>
   );
 }

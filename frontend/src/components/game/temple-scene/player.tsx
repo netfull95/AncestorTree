@@ -32,10 +32,15 @@ import {
   ritualDuration,
 } from '../character/character-actions';
 import { emitGameEvent } from './game-events';
+import { inPond, STATIONS, type StationId } from '@/lib/game-outdoor';
+import { OUTDOOR_COLLIDERS, OUTDOOR_BENCHES, stationPose, isSwimmingAt, outdoorGroundY } from './outdoor/geometry';
+import { outdoorNow, type OutdoorRuntime } from './outdoor/use-outdoor';
+import { ActivityProp } from './outdoor/outdoor-scene';
+import { constrainTempleCamera } from './camera-bounds';
 import { isActionAllowed, refusedActionHint } from './ritual/ritual-rules';
 import { randomPrayerLineId } from './ritual/prayer-lines';
 import { PrayerBubble, createPrayerBubbleState, showPrayer } from './ritual/prayer-bubble';
-import { readMoveInput, takePendingAction, takePendingPhoto, type ControlState } from './control-state';
+import { faceFinishedGame, readMoveInput, takePendingAction, takePendingPhoto, type ControlState } from './control-state';
 import {
   BENCH_XS,
   BENCH_Z,
@@ -73,8 +78,9 @@ const BENCH_FRONT_Z = BENCH_Z + 0.45;
 const BENCH_LEN = 1.3;
 
 /** Nearest bench seat within SIT_REACH of (x, z), or null. */
-function findSeat(x: number, z: number): { x: number; z: number } | null {
-  let best: { x: number; z: number } | null = null;
+interface SeatPosition { x: number; z: number; rotY?: number; exitX?: number; exitZ?: number }
+function findSeat(x: number, z: number): SeatPosition | null {
+  let best: SeatPosition | null = null;
   let bestD = SIT_REACH;
   for (const bx of BENCH_XS) {
     // distance to the bench slab footprint
@@ -84,6 +90,14 @@ function findSeat(x: number, z: number): { x: number; z: number } | null {
     if (dist <= bestD) {
       bestD = dist;
       best = { x: Math.min(Math.max(x, bx + SEAT_MIN_DX), bx + SEAT_MAX_DX), z: SEAT_Z };
+    }
+  }
+  for (const bench of OUTDOOR_BENCHES) {
+    const seatZ = Math.max(bench.z - 0.7, Math.min(bench.z + 0.7, z));
+    const distance = Math.hypot(x - bench.x, z - seatZ);
+    if (distance < bestD) {
+      bestD = distance;
+      best = { x: bench.x, z: seatZ, rotY: -Math.PI / 2, exitX: bench.x - 0.85, exitZ: seatZ };
     }
   }
   return best;
@@ -107,7 +121,7 @@ function blocked(x: number, z: number): boolean {
   const b = WORLD_BOUNDS;
   if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return true;
   const r = PLAYER_RADIUS;
-  for (const c of COLLIDERS) {
+  for (const c of [...COLLIDERS, ...OUTDOOR_COLLIDERS]) {
     if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r) return true;
   }
   return false;
@@ -157,6 +171,7 @@ interface PlayerProps {
   onNearChange: (id: InteractionPointId | null) => void;
   /** Mutable snapshot for multiplayer sync, updated every frame */
   localState?: RefObject<LocalPlayerState>;
+  outdoor: RefObject<OutdoorRuntime>;
 }
 
 interface ActionState {
@@ -172,7 +187,7 @@ interface ActionState {
   cooldown: number;
 }
 
-export function Player({ config, controls, paused, onNearChange, localState }: PlayerProps) {
+export function Player({ config, controls, paused, onNearChange, localState, outdoor }: PlayerProps) {
   const group = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -180,6 +195,8 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
   const act = useRef<ActionState>({ action: 'none', time: 0, vy: 0, launched: false, lock: 0, cooldown: 0 });
   const [action, setAction] = useState<PlayerAction>('none');
   const pos = useRef(new THREE.Vector3(SPAWN[0], 0, SPAWN[1]));
+  const lastStation = useRef<StationId | null>(null);
+  const currentSeat = useRef<SeatPosition | null>(null);
   const heading = useRef(Math.PI); // model faces +Z → π faces north (−Z)
   const camTarget = useRef(new THREE.Vector3(SPAWN[0], EYE_HEIGHT, SPAWN[1]));
   const camDesired = useRef(new THREE.Vector3());
@@ -209,10 +226,23 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
     const c = controls.current;
     const p = pos.current;
 
+    const runtime = outdoor.current;
+    const now = outdoorNow(runtime);
+    const participant = runtime.snapshot?.self;
+    const station = participant?.station;
+    if (lastStation.current && !station) {
+      const exit = STATIONS[lastStation.current];
+      const fishingExit = lastStation.current === 'fish';
+      p.set(exit.x, 0, exit.z + (fishingExit ? 0 : 4.5));
+      heading.current = fishingExit ? -Math.PI / 2 : Math.PI;
+      if (!fishingExit) faceFinishedGame(c);
+    }
+    lastStation.current = station ?? null;
     // ── actions ──
     const st = act.current;
+    if (['swim', 'pull', 'push', 'swing', 'fish', 'basket-fish', 'catch-duck', 'release'].includes(st.action)) st.action = 'none';
     const request = takePendingAction(c);
-    const input = paused ? { x: 0, y: 0 } : readMoveInput(c);
+    const input = paused || station ? { x: 0, y: 0 } : readMoveInput(c);
     const mag = Math.hypot(input.x, input.y);
     const wantsMove = mag > 0.05;
     const start = (next: PlayerAction) => {
@@ -233,7 +263,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       emitGameEvent('player-zone', { inTemple });
     }
 
-    let req = paused ? null : request;
+    let req = paused || station || isSwimmingAt(p.x, p.z) ? null : request;
     if (req && st.action !== 'sit' && !isActionAllowed(req, inTemple)) {
       const hint = refusedActionHint(req, inTemple);
       if (hint) toast.info(hint, { id: 'game-ritual-hint' });
@@ -256,7 +286,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       }
       req = null;
     }
-    const emote = (next: 'wave' | 'greet' | 'vai' | 'quy-lay', at: WorshipSpot | null = null) => {
+    const emote = (next: 'wave' | 'greet' | 'vai' | 'quy-lay' | 'incense', at: WorshipSpot | null = null) => {
       start(next);
       emitGameEvent('player-emote', { action: next, x: at?.x ?? p.x, z: at?.z ?? p.z, rotY: at?.rotY ?? heading.current });
     };
@@ -266,13 +296,17 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       start('none');
       p.y = 0;
       const front = BENCH_FRONT_Z + PLAYER_RADIUS + 0.05;
-      p.z = blocked(p.x, front) ? BENCH_Z - PLAYER_RADIUS - 0.05 : front;
+      if (currentSeat.current?.exitX !== undefined) {
+        p.x = currentSeat.current.exitX; p.z = currentSeat.current.exitZ ?? p.z;
+      } else p.z = blocked(p.x, front) ? BENCH_Z - PLAYER_RADIUS - 0.05 : front;
+      currentSeat.current = null;
     } else if (req === 'sit') {
       const seat = st.action === 'jump' ? null : findSeat(p.x, p.z);
       if (seat) {
         start('sit');
         p.set(seat.x, BENCH_SEAT_HEIGHT, seat.z);
-        heading.current = 0; // face the gate (+Z)
+        currentSeat.current = seat;
+        heading.current = seat.rotY ?? 0; // temple benches face the gate; pond benches face water
       } else if (st.action !== 'jump') {
         toast.info('Hãy lại gần ghế đá để ngồi', { id: 'game-sit-hint' });
       }
@@ -280,10 +314,10 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       if (st.action !== 'jump') start('jump');
     } else if (req === 'wave' || req === 'greet') {
       if (st.action !== 'jump') emote(req);
-    } else if (req === 'vai' || req === 'quy-lay') {
+    } else if (isRitualAction(req ?? 'none')) {
       if (st.action !== 'jump' && st.cooldown <= 0) {
         snapSpot.current = inTemple ? nearestWorshipSpot(p.x, p.z) : null;
-        emote(req, snapSpot.current);
+        emote(req as 'vai' | 'quy-lay' | 'incense', snapSpot.current);
         ritualSeq.current += 1;
         const line = randomPrayerLineId(lastPrayer.current);
         lastPrayer.current = line;
@@ -306,7 +340,6 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
         }
       }
     }
-    if (st.action !== action) setAction(st.action);
     const seated = st.action === 'sit';
     const ritualNow = isRitualAction(st.action);
     const locked = ritualNow || st.lock > 0;
@@ -332,7 +365,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       // camera-relative: forward = (−sin yaw, −cos yaw), right = (cos yaw, −sin yaw)
       const dx = cy * input.x - sy * input.y;
       const dz = -sy * input.x - cy * input.y;
-      const step = WALK_SPEED * dt;
+      const step = (isSwimmingAt(p.x, p.z) ? 1.8 : WALK_SPEED) * dt;
       const nx = p.x + dx * step;
       if (!blocked(nx, p.z)) p.x = nx;
       const nz = p.z + dz * step;
@@ -340,11 +373,24 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       const target = Math.atan2(dx, dz);
       heading.current += shortestAngle(heading.current, target) * Math.min(1, TURN_RATE * dt);
     }
+    if (station && participant) {
+      const target = stationPose(station, participant.slot, now, runtime.snapshot);
+      p.set(target.x, target.y, target.z); heading.current = target.rotY;
+      st.action = ({ tug: 'pull', stick: 'push', swing: 'swing', fish: 'fish' } as const)[station];
+      if (station === 'fish' && runtime.fishing?.storingUntil) st.action = 'basket-fish';
+    } else if (isSwimmingAt(p.x, p.z)) {
+      st.action = 'swim'; p.y = -0.65;
+    } else if (st.action !== 'jump' && st.action !== 'sit') {
+      p.y = outdoorGroundY(p.x, p.z);
+    }
+    if (!station && participant && participant.duckUntil > now) st.action = 'catch-duck';
+    if (!station && participant && participant.releaseUntil > now) st.action = 'release';
+    if (st.action !== action) setAction(st.action);
     if (isMoving !== movingRef.current) {
       movingRef.current = isMoving;
       setMoving(isMoving);
     }
-    const q = isMoving ? Math.max(0.5, Math.round(mag * 4) / 4) : 1;
+    const q = station ? (runtime.holding && !paused ? 1 : 0) : isMoving ? Math.max(0.5, Math.round(mag * 4) / 4) : 1;
     if (q !== speedRef.current) {
       speedRef.current = q;
       setSpeed(q);
@@ -361,7 +407,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
         rotY: heading.current,
         moving: isMoving,
         speed: q,
-        action: st.action,
+        action: station === 'fish' ? 'none' : st.action,
         prayer: ritualNow ? lastPrayer.current : null,
         ritualSeq: ritualSeq.current,
       });
@@ -371,7 +417,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
     const target = camTarget.current;
     // Follow jumps only partially (less bouncy); look a bit lower while seated.
     const kneeling = st.action === 'quy-lay' || (st.lock > 0 && st.action === 'none');
-    const eyeY = seated ? EYE_HEIGHT - 0.25 : kneeling ? EYE_HEIGHT - KNEEL_EYE_DROP : EYE_HEIGHT + p.y * 0.4;
+    const eyeY = seated ? EYE_HEIGHT - 0.25 : kneeling ? EYE_HEIGHT - KNEEL_EYE_DROP : EYE_HEIGHT + p.y * (station === 'swing' ? 1 : 0.4);
     target.lerp(scratch.current.set(p.x, eyeY, p.z), 1 - Math.exp(-12 * dt));
     const cp = Math.cos(c.pitch);
     const desired = camDesired.current.set(
@@ -379,15 +425,19 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
       target.y + Math.sin(c.pitch) * c.distance,
       target.z + Math.cos(c.yaw) * cp * c.distance,
     );
-    const wanted = c.distance * cameraClearance(target, desired);
+    if (isInsideTemple(p.x, p.z)) constrainTempleCamera(desired);
+    const desiredDistance = Math.max(0.05, target.distanceTo(desired));
+    const wanted = desiredDistance * cameraClearance(target, desired);
     // pull in fast, ease back out
     camDist.current += (wanted - camDist.current) * (wanted < camDist.current ? 1 : Math.min(1, 4 * dt));
-    const k = camDist.current / c.distance;
+    const k = camDist.current / desiredDistance;
     camera.position.set(
       target.x + (desired.x - target.x) * k,
       target.y + (desired.y - target.y) * k,
       target.z + (desired.z - target.z) * k,
     );
+    // Even an open doorway must not let an indoor zoom/orbit pull the camera outside.
+    if (isInsideTemple(p.x, p.z)) constrainTempleCamera(camera.position);
     camera.lookAt(target);
 
     // ── photo: render this frame now and read the canvas in the same task, so no
@@ -407,7 +457,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
     let best = Infinity;
     for (const pt of INTERACTION_POINTS) {
       const d = Math.hypot(pt.x - p.x, pt.z - p.z);
-      if (d <= pt.radius && d < best) {
+      if (!station && !inPond(p.x, p.z) && d <= pt.radius && d < best) {
         best = d;
         nearest = pt.id;
       }
@@ -421,6 +471,7 @@ export function Player({ config, controls, paused, onNearChange, localState }: P
   return (
     <group ref={group} position={[SPAWN[0], 0, SPAWN[1]]} rotation={[0, Math.PI, 0]}>
       <CharacterModel config={config} moving={moving} speed={speed} action={action} />
+      <ActivityProp action={action} runtime={outdoor} />
       <PrayerBubble get={getPrayer} height={action === 'quy-lay' ? headY * 0.62 + 0.3 : headY + 0.3} />
     </group>
   );

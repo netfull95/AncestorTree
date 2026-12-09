@@ -13,7 +13,7 @@ import type { PlayerAction } from '../../character-config';
 
 export type ActionId = Exclude<PlayerAction, 'none'>;
 
-const INSIDE: ReadonlySet<ActionId> = new Set<ActionId>(['vai', 'quy-lay', 'greet']);
+const INSIDE: ReadonlySet<ActionId> = new Set<ActionId>(['incense', 'vai', 'quy-lay']);
 const OUTSIDE: ReadonlySet<ActionId> = new Set<ActionId>(['jump', 'wave', 'greet', 'sit', 'vai']);
 
 export function isActionAllowed(action: ActionId, inTemple: boolean): boolean {
@@ -22,7 +22,8 @@ export function isActionAllowed(action: ActionId, inTemple: boolean): boolean {
 
 /** Short Vietnamese hint for a refused action (null = no hint needed). */
 export function refusedActionHint(action: ActionId, inTemple: boolean): string | null {
-  if (inTemple) return 'Trong gian thờ xin giữ trang nghiêm — hãy vái hoặc quỳ lạy.';
+  if (inTemple) return 'Trong gian thờ xin giữ trang nghiêm — hãy thắp hương, vái hoặc quỳ lạy.';
+  if (action === 'incense') return 'Hãy vào gian thờ để thắp hương.';
   if (action === 'quy-lay') return 'Hãy vào gian thờ để quỳ lạy.';
   return null;
 }

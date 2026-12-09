@@ -149,7 +149,7 @@ interface ChatPayload {
 
 // ─── Sanitising (never trust the wire) ──────────────────────────────────────
 
-const ACTIONS: readonly PlayerAction[] = ['none', 'jump', 'wave', 'greet', 'sit', 'vai', 'quy-lay'];
+const ACTIONS: readonly PlayerAction[] = ['none', 'jump', 'wave', 'greet', 'sit', 'vai', 'quy-lay', 'incense', 'swim', 'pull', 'push', 'swing', 'fish', 'catch-duck', 'release'];
 const ID_RE = /^[A-Za-z0-9-]{8,64}$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
 
@@ -201,7 +201,7 @@ function parseMove(v: unknown): MovePayload | null {
 
 /** Shows the remote prayer bubble when a new ritual starts (validated id, rate-limited). */
 function applyRemotePrayer(snap: RemotePlayerSnapshot, m: MovePayload): void {
-  const ritual = m.action === 'vai' || m.action === 'quy-lay';
+  const ritual = m.action === 'vai' || m.action === 'quy-lay' || m.action === 'incense';
   if (!ritual || m.prayer === null || m.rseq === snap.ritualSeq) return;
   snap.ritualSeq = m.rseq;
   const now = performance.now();

@@ -13,7 +13,8 @@
     "local:setup": "node scripts/local-setup.mjs",
     "local:start": "supabase start",
     "local:stop": "supabase stop",
-    "local:reset": "supabase db reset"
+    "local:reset": "supabase db reset",
+    "test:outdoor": "vitest run --config vitest.outdoor.config.mts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -70,5 +71,6 @@
       "sharp",
       "unrs-resolver"
     ]
-  }
+  },
+  "packageManager": "pnpm@10.30.3"
 }

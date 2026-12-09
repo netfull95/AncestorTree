@@ -10,7 +10,7 @@
  */
 'use client';
 
-import { Armchair, ChevronsDown, ChevronsUp, Flower2, Hand, HandHeart, type LucideIcon } from 'lucide-react';
+import { Flame, Armchair, ChevronsDown, ChevronsUp, Flower2, Hand, HandHeart, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { PlayerAction } from '../../character-config';
 
@@ -34,9 +34,9 @@ export const OUTSIDE_ACTIONS: readonly ActionDef[] = [
 
 /** Inside the worship hall (keys match TEMPLE_ACTION_KEYS in control-state.ts). */
 export const TEMPLE_ACTIONS: readonly ActionDef[] = [
-  { id: 'vai', label: 'Vái', key: '1', Icon: Flower2 },
-  { id: 'quy-lay', label: 'Quỳ lạy', key: '2', Icon: ChevronsDown },
-  { id: 'greet', label: 'Chào', key: '3', Icon: HandHeart },
+  { id: 'incense', label: 'Thắp hương', key: '1', Icon: Flame },
+  { id: 'vai', label: 'Vái', key: '2', Icon: Flower2 },
+  { id: 'quy-lay', label: 'Quỳ lạy', key: '3', Icon: ChevronsDown },
 ];
 
 export interface ActionBarProps {

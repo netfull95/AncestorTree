@@ -7,7 +7,7 @@
  *              The new fields are optional on the wire and in storage: normalizeCharacterConfig()
  *              derives them from the legacy {gender, age, outfit, topColor, bottomColor} shape.
  * @version 2.1.0
- * @updated 2026-12-08
+ * @updated 2026-12-09
  */
 
 export type CharacterGender = 'male' | 'female';
@@ -37,7 +37,7 @@ export type CharacterAccessory = 'kinh' | 'gay' | 'tui';
  * 'vai' = vái 3 lần (standing, hands clasped, three bows); 'quy-lay' = quỳ lạy 3 lần
  * (kneel, three prostrations, stand up). Both are ritual actions used inside the worship hall.
  */
-export type PlayerAction = 'none' | 'jump' | 'wave' | 'greet' | 'sit' | 'vai' | 'quy-lay';
+export type PlayerAction = 'none' | 'jump' | 'wave' | 'greet' | 'sit' | 'vai' | 'quy-lay' | 'incense' | 'swim' | 'pull' | 'push' | 'swing' | 'fish' | 'basket-fish' | 'catch-duck' | 'release';
 
 export const PLAYER_NAME_MAX = 24;
 

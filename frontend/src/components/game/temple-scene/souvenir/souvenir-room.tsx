@@ -6,7 +6,7 @@
  *              otherwise), two lacquered display tables, the guestbook desk with an open
  *              lacquered book, a red runner and the hanging "PHÒNG LƯU NIỆM" sign.
  * @version 1.0.0
- * @updated 2026-12-03
+ * @updated 2026-12-09
  */
 'use client';
 
@@ -301,10 +301,11 @@ function SignBoard({ text, width }: { text: string; width: number }) {
 }
 
 // ─── Room ────────────────────────────────────────────────────────────────────
-export function SouvenirRoom() {
+export function SouvenirRoom({ canViewGallery }: { canViewGallery: boolean }) {
   const [items, setItems] = useState<GameGalleryItem[]>([]);
 
   useEffect(() => {
+    if (!canViewGallery) return;
     let alive = true;
     loadGallery().then((list) => {
       if (alive) setItems(list);
@@ -312,7 +313,7 @@ export function SouvenirRoom() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [canViewGallery]);
 
   const r = KITCHEN_INNER;
   const d = KITCHEN_DOORWAY;
@@ -320,7 +321,7 @@ export function SouvenirRoom() {
   return (
     <group>
       {FRAME_SLOTS.map((slot, i) => (
-        <PhotoFrame key={i} slot={slot} seed={i + 1} item={items[i] ?? null} />
+        <PhotoFrame key={i} slot={slot} seed={i + 1} item={canViewGallery ? items[i] ?? null : null} />
       ))}
       {SOUVENIR.tables.map((t, i) => (
         <DisplayTable key={i} x={t.x} z={t.z} hx={t.hx} hz={t.hz} seed={40 + i * 7} />

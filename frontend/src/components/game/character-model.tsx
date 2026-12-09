@@ -10,7 +10,7 @@
  *              origin is at seat height (thighs rest on it).
  *              The previous Quaternius GLB model is archived in character/quaternius/.
  * @version 3.0.0
- * @updated 2026-12-08
+ * @updated 2026-12-09
  */
 'use client';
 
@@ -33,6 +33,7 @@ export function CharacterModel({ config, moving, speed = 1, action = 'none' }: C
 
   const anim = useRef<ChibiAnimState | null>(null);
   useFrame((_, delta) => {
+    if (rig.root.parent?.visible === false) return;
     if (!anim.current) anim.current = createChibiAnimState();
     stepChibi(rig, anim.current, { moving, speed, action }, delta);
   });

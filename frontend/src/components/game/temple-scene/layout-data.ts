@@ -406,7 +406,7 @@ function buildColliders(): Aabb[] {
 export const COLLIDERS: Aabb[] = buildColliders();
 
 /** Outer limits of the walkable world (grass + road around the compound). */
-export const WORLD_BOUNDS: Aabb = { minX: -22, maxX: 22, minZ: -21, maxZ: 25 };
+export const WORLD_BOUNDS: Aabb = { minX: COMPOUND.minX - 23, maxX: COMPOUND.maxX + 28, minZ: -21, maxZ: 25 };
 
 // ─── Interaction points ──────────────────────────────────────────────────────
 export type InteractionPointId =

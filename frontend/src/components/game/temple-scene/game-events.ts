@@ -22,7 +22,7 @@ export interface GameEventMap {
    * Local player STARTED an emote ('wave' | 'greet' | 'vai' | 'quy-lay'; never jump / sit):
    * position + heading at the start (heading 0 = facing +Z).
    */
-  'player-emote': { action: Extract<PlayerAction, 'wave' | 'greet' | 'vai' | 'quy-lay'>; x: number; z: number; rotY: number };
+  'player-emote': { action: Extract<PlayerAction, 'wave' | 'greet' | 'vai' | 'quy-lay' | 'incense'>; x: number; z: number; rotY: number };
 }
 
 type Handler<K extends keyof GameEventMap> = (payload: GameEventMap[K]) => void;

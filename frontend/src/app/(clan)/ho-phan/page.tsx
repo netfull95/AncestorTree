@@ -30,7 +30,7 @@ import {
 
 const notoSerif = Noto_Serif({
   subsets: ['latin', 'vietnamese'],
-  weight: ['400', '600', '700'],
+  weight: 'variable',
   display: 'swap',
 });
 
