@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(main)/admin/settings/page.tsx
  * @description Admin settings page — dynamic clan configuration CRUD
- * @version 2.0.0
- * @updated 2026-02-28
+ * @version 2.0.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -192,7 +192,7 @@ export default function AdminSettingsPage() {
                   <Input
                     value={clanName}
                     onChange={e => setClanName(e.target.value)}
-                    placeholder="Họ Đặng"
+                    placeholder="Họ Phan"
                     className="mt-1"
                   />
                   <p className="text-xs text-muted-foreground mt-1">Hiển thị trên sidebar</p>
@@ -216,7 +216,7 @@ export default function AdminSettingsPage() {
                 <Input
                   value={clanFullName}
                   onChange={e => setClanFullName(e.target.value)}
-                  placeholder="Họ Đặng làng Kỷ Các, Thạch Lâm, Hà Tĩnh"
+                  placeholder="Họ Phan làng Điệp Sơn, Duy Tiên, Ninh Bình"
                   className="mt-1"
                 />
                 <p className="text-xs text-muted-foreground mt-1">Hiển thị trên trang chủ, đăng nhập, gia phả sách</p>
@@ -228,7 +228,7 @@ export default function AdminSettingsPage() {
                   <Input
                     value={patriarch}
                     onChange={e => setPatriarch(e.target.value)}
-                    placeholder="Cụ Đặng Đình..."
+                    placeholder="Cụ Phan..."
                     className="mt-1"
                   />
                 </div>
@@ -237,7 +237,7 @@ export default function AdminSettingsPage() {
                   <Input
                     value={origin}
                     onChange={e => setOrigin(e.target.value)}
-                    placeholder="Thạch Lâm, Thạch Hà, Hà Tĩnh"
+                    placeholder="Duy Tiên, Ninh Bình"
                     className="mt-1"
                   />
                 </div>
@@ -422,7 +422,7 @@ export default function AdminSettingsPage() {
             <Input
               value={hallAddress}
               onChange={e => setHallAddress(e.target.value)}
-              placeholder="Xã Thạch Lâm, Thạch Hà, Hà Tĩnh"
+              placeholder="Duy Tiên, Ninh Bình"
               className="mt-1"
             />
           </div>

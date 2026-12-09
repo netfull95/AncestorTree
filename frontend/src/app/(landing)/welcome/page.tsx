@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(landing)/welcome/page.tsx
  * @description Public landing page — 10 sections, Vietnamese-first, SSR static
- * @version 2.4.0
- * @updated 2026-03-01
+ * @version 2.4.1
+ * @updated 2026-12-08
  */
 
 import type { Metadata } from 'next';
@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { CLAN_FULL_NAME, CLAN_NAME } from '@/lib/clan-config';
 
 const GITHUB_REPO = 'https://github.com/Minh-Tam-Solution/AncestorTree';
 const GITHUB_RELEASES = `${GITHUB_REPO}/releases`;
@@ -581,15 +582,16 @@ export default function WelcomePage() {
           <div className="text-center mb-14">
             <h2 className="text-3xl font-bold text-gray-900 mb-3">Liên hệ</h2>
             <p className="text-gray-500 max-w-2xl mx-auto">
-              Phần mềm được phát triển phục vụ chi tộc Đặng Đình, Thạch Lâm, Hà Tĩnh.
-              Con cháu họ Đặng vui lòng liên hệ để được hỗ trợ.
+              Trang gia phả điện tử của {CLAN_FULL_NAME} (Duy Tiên, Ninh Bình).
+              Con cháu {CLAN_NAME.toLowerCase()} vui lòng liên hệ ban liên lạc dòng họ để được hỗ trợ.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
             {/* Author card */}
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Tác giả</CardTitle>
+                {/* TODO(ho-phan): replace with the clan's contact person once provided; this is the original software author */}
+                <CardTitle className="text-lg">Tác giả phần mềm</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-base font-semibold text-gray-900">Đặng Thế Tài</p>

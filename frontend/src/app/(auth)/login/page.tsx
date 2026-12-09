@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(auth)/login/page.tsx
  * @description Login page — email+password or OTP email (configurable)
- * @version 2.1.0
- * @updated 2026-03-22
+ * @version 2.2.0
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -29,6 +29,12 @@ interface TotpStepProps {
   factorId: string;
   onSuccess: () => void;
   onBack: () => void;
+}
+
+/** Where to go after login: `?next=/path` (same-origin paths only, e.g. back to /game), else home. */
+function postLoginPath(): string {
+  const next = new URLSearchParams(window.location.search).get('next');
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
 }
 
 function TotpStep({ factorId, onSuccess, onBack }: TotpStepProps) {
@@ -209,7 +215,7 @@ function OtpEmailForm({ onBack }: OtpStepProps) {
         return;
       }
       toast.success('Đăng nhập thành công!');
-      window.location.replace('/');
+      window.location.replace(postLoginPath());
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Đăng nhập thất bại');
       setOtpCode('');
@@ -385,7 +391,7 @@ function LoginForm() {
       }
 
       toast.success('Đăng nhập thành công!');
-      window.location.replace('/');
+      window.location.replace(postLoginPath());
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Đăng nhập thất bại';
       const newFails = failCount + 1;
@@ -402,7 +408,7 @@ function LoginForm() {
     }
   };
 
-  const handleTotpSuccess = () => window.location.replace('/');
+  const handleTotpSuccess = () => window.location.replace(postLoginPath());
 
   const handleTotpBack = async () => {
     await supabase.auth.signOut();

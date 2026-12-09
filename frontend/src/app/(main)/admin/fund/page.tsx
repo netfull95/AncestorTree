@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(main)/admin/fund/page.tsx
  * @description Admin fund & scholarship management page
- * @version 1.0.0
- * @updated 2026-02-25
+ * @version 1.0.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -215,7 +215,7 @@ export default function AdminFundPage() {
                 </div>
                 <div>
                   <Label>Người đóng góp</Label>
-                  <Input value={txDonorName} onChange={e => setTxDonorName(e.target.value)} placeholder="Ông Đặng Văn A" />
+                  <Input value={txDonorName} onChange={e => setTxDonorName(e.target.value)} placeholder="Ông Phan Văn A" />
                 </div>
                 <div>
                   <Label>Ngày</Label>
@@ -326,7 +326,7 @@ export default function AdminFundPage() {
                 </div>
                 <div>
                   <Label>Trường</Label>
-                  <Input value={schSchool} onChange={e => setSchSchool(e.target.value)} placeholder="THPT Hà Tĩnh" />
+                  <Input value={schSchool} onChange={e => setSchSchool(e.target.value)} placeholder="THPT Duy Tiên" />
                 </div>
                 <div>
                   <Label>Lý do</Label>

@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(main)/admin/achievements/page.tsx
  * @description Admin achievement management page
- * @version 1.0.0
- * @updated 2026-02-25
+ * @version 1.0.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -110,7 +110,7 @@ function AchievementForm({
       </div>
       <div>
         <Label>Trao bởi</Label>
-        <Input value={awardedBy} onChange={e => setAwardedBy(e.target.value)} placeholder="Sở GD&ĐT Hà Tĩnh" />
+        <Input value={awardedBy} onChange={e => setAwardedBy(e.target.value)} placeholder="Sở GD&ĐT Ninh Bình" />
       </div>
       <div>
         <Label>Mô tả</Label>

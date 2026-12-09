@@ -528,5 +528,6 @@ chore/upgrade-deps
 
 - ~~`SEC-CRIT-01` P0: No file size limit on upload~~ ✅ FIXED (2026-07-15): 50MB cap on `/api/media`, `supabase-storage` (5MB), and `uploadDocumentFile` (50MB)
 - ~~`SEC-CRIT-02` P0: No MIME type validation on upload~~ ✅ FIXED (2026-07-15): `file.type` allowlist on `/api/media`, `supabase-storage`, and `uploadDocumentFile`
+- ~~`SEC-CRIT-04` P0: `/api/backup` + `/api/backup/restore` had no role check (any verified member could dump or overwrite the DB via service role)~~ ✅ FIXED (2026-12-03): admin-only check in `proxy.ts`
 - `SEC-CRIT-03` P1: Import manifest column names not whitelisted → SQL injection via column names
 - `SEC-WARN-02` P2: `deleteDocumentFile` path extraction fragile (multiple `/media/` segments)

@@ -53,3 +53,6 @@ desktop/node_modules/
 .claude/
 Prompt.md
 .vercel
+
+# roro workspace
+.roro/

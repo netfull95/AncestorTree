@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/layout.tsx
  * @description Root layout with providers (Auth, Tooltip, Toaster)
- * @version 2.0.0
- * @updated 2026-02-25
+ * @version 2.0.1
+ * @updated 2026-12-03
  */
 
 import type { Metadata } from "next";
@@ -43,7 +43,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      {/* suppressHydrationWarning: browser extensions (e.g. Grammarly) inject attributes into <body> */}
+      <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>
             <TooltipProvider>

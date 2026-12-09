@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/middleware.ts
  * @description Auth middleware for protected routes — Next.js 16 convention
- * @version 1.6.0
- * @updated 2026-03-01
+ * @version 1.7.0
+ * @updated 2026-12-03
  *
  * Docker networking fix:
  *   The browser client uses NEXT_PUBLIC_SUPABASE_URL (http://localhost:54321).
@@ -74,7 +74,8 @@ function _checkRateLimit(ip: string, pathname: string): { allowed: boolean; retr
 }
 
 // Public paths: accessible without authentication (auth pages + landing + debug)
-const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/welcome', '/council', '/ancestral-hall', '/register-member', '/api/debug', '/api/cron'];
+// TODO(game): '/game' + '/api/game' are public only for local preview — replace with Google-login gate (MINI-GAME-SPEC AD-02) before deploy
+const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/welcome', '/council', '/ancestral-hall', '/register-member', '/api/debug', '/api/cron', '/game', '/api/game', '/ho-phan'];
 // Auth pages only: authenticated users are redirected away from these (not from /welcome or /api/*)
 const authPagePaths = ['/login', '/register', '/forgot-password', '/reset-password'];
 // Accessible when authenticated but NOT yet verified by admin
@@ -250,10 +251,10 @@ export async function proxy(request: NextRequest) {
 
   // Redirect unauthenticated users from protected pages
   if (!user && authRequiredPaths.some(path => pathname.startsWith(path))) {
-    // Root path → landing page (not login) so visitors can see what the app is about
+    // Root path → clan landing page (not login) so visitors first see the clan introduction
     if (pathname === '/') {
-      mwLog('INFO', 'redirect', { pathname, destination: '/welcome', reason: 'unauthenticated_root' });
-      return NextResponse.redirect(new URL('/welcome', request.url));
+      mwLog('INFO', 'redirect', { pathname, destination: '/ho-phan', reason: 'unauthenticated_root' });
+      return NextResponse.redirect(new URL('/ho-phan', request.url));
     }
     mwLog('WARN', 'redirect', { pathname, destination: '/login', reason: 'unauthenticated', authMethod });
     return NextResponse.redirect(new URL('/login', request.url));
@@ -306,6 +307,14 @@ export async function proxy(request: NextRequest) {
       if (pathname === pendingVerificationPath) {
         mwLog('INFO', 'redirect', { pathname, destination: '/', reason: 'already_verified' });
         return NextResponse.redirect(new URL('/', request.url));
+      }
+
+      // Backup/restore APIs run with the service role (full dump / overwrite) — admin only
+      if (pathname.startsWith('/api/backup')) {
+        if (profile?.role !== 'admin') {
+          mwLog('WARN', 'forbidden', { pathname, userId: user.id, reason: 'backup_requires_admin', role: profile?.role ?? null });
+          return NextResponse.json({ error: 'Chỉ quản trị viên được sao lưu hoặc khôi phục dữ liệu.' }, { status: 403 });
+        }
       }
 
       // Admin routes require admin or editor role

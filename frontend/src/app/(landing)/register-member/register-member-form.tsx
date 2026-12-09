@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(landing)/register-member/register-member-form.tsx
  * @description Client component — public registration form with honeypot
- * @version 1.0.0
- * @updated 2026-03-09
+ * @version 1.0.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -198,7 +198,7 @@ export function RegisterMemberForm() {
               <Input
                 value={parentName}
                 onChange={e => setParentName(e.target.value)}
-                placeholder="Con ông Đặng Văn B"
+                placeholder="Con ông Phan Văn B"
                 className="mt-1"
               />
             </div>

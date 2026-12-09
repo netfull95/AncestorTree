@@ -602,3 +602,83 @@ export const CHI = ['Thân', 'Dậu', 'Tuất', 'Hợi', 'Tý', 'Sửu', 'Dần'
 export function getZodiacYear(year: number): string {
   return `${CAN[year % 10]} ${CHI[year % 12]}`;
 }
+
+// ─── Game chat (temple mini-game, 2026-12-03) ─────────────────────────────────
+
+export const GAME_CHAT_BODY_MAX = 300;
+export const GAME_CHAT_NAME_MAX = 24;
+
+/** Persisted chat row as returned to clients (user_id intentionally not selected). */
+export interface GameChatMessage {
+  id: string;
+  display_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface CreateGameChatMessageInput {
+  /** Client-generated uuid so live (broadcast) and persisted copies can be de-duplicated */
+  id: string;
+  user_id: string;
+  display_name: string;
+  body: string;
+}
+
+// ─── Mini-game: public content API + caretaker feedback (2026-12-03) ─────────
+
+/** Allowlisted post for GET /api/game/content (no author ids / contact data). */
+export interface GameContentPost {
+  id: string;
+  /** Excerpt ≤ 300 chars, emails / phone-like numbers masked */
+  excerpt: string;
+  images: string[];
+  post_type: PostType;
+  author_name: string;
+  created_at: string;
+}
+
+/** Allowlisted achievement for GET /api/game/content (no person ids / contact data). */
+export interface GameContentAchievement {
+  id: string;
+  person_name: string;
+  title: string;
+  category: AchievementCategory;
+  year: number | null;
+  awarded_by: string | null;
+  is_featured: boolean;
+}
+
+export interface GameContentResponse {
+  posts: GameContentPost[];
+  achievements: GameContentAchievement[];
+  /** false when the data source is unavailable (missing tables / config) */
+  available: boolean;
+}
+
+export type GameFeedbackStatus = 'new' | 'read';
+
+export interface GameFeedbackInput {
+  display_name: string;
+  message: string;
+  contact?: string;
+}
+
+// ─── Mini-game: souvenir room (gallery + guestbook) ─────────────────────────
+
+/** Public photo shown in the game's souvenir room (from published feed posts). */
+export interface GameGalleryItem {
+  /** Same-origin (/api/media/…) or Supabase Storage public URL */
+  url: string;
+  /** Short caption (excerpt of the post, ≤ 80 chars) */
+  caption: string;
+  created_at: string;
+}
+
+export type GameGuestbookStatus = 'pending' | 'approved' | 'rejected';
+
+/** Approved guestbook entry as returned by GET /api/game/guestbook (no ids / user ids). */
+export interface GameGuestbookEntry {
+  display_name: string;
+  message: string;
+  created_at: string;
+}

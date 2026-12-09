@@ -1,0 +1,30 @@
+3D character models and animations in this folder are derived from free packs by Quaternius
+(https://quaternius.com, https://www.patreon.com/quaternius).
+
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+(stated on each pack page on quaternius.com, on the itch.io pages
+"License: Creative Commons Zero v1.0 Universal", and in the License*.txt inside each archive)
+
+Source packs (free "Standard" versions, downloaded 2026-12-08 from the official itch.io pages):
+  - Universal Base Characters [Standard]
+      https://quaternius.com/packs/universalbasecharacters.html
+      https://quaternius.itch.io/universal-base-characters
+      used: Superhero_Male_FullBody / Superhero_Female_FullBody (head, eyes, eyebrows only),
+            Hairstyles "Rigged to Head Bone": Hair_SimpleParted, Hair_Buzzed, Hair_Beard,
+            Hair_Long, Hair_Buns; textures T_Superhero_*_Light (face), T_Eye_Brown
+  - Modular Character Outfits - Fantasy [Standard]
+      https://quaternius.com/packs/modularcharacteroutfitsfantasy.html
+      https://quaternius.itch.io/modular-character-outfits-fantasy
+      used: Outfits/Male_Peasant, Outfits/Female_Peasant (+ T_Peasant_BaseColor as a greyscale detail map)
+  - Universal Animation Library [Standard]
+      https://quaternius.com/packs/universalanimationlibrary.html
+      https://quaternius.itch.io/universal-animation-library
+      used clips (UAL1_Standard.glb): Idle_Loop, Walk_Loop, Walk_Formal_Loop, Jog_Fwd_Loop,
+            Jump_Start, Sitting_Idle_Loop
+
+Modifications (AncestorTree, 2026-12-08): meshes merged per gender onto one shared skeleton
+(character-male.glb, character-female.glb), body trimmed to the head, UV2/vertex colours/normal and
+roughness maps removed, textures downscaled to 512 px JPEG, clothing texture converted to a greyscale
+detail map for runtime recolouring; animations.glb keeps only the clips above (rotation tracks +
+pelvis translation, mesh removed).

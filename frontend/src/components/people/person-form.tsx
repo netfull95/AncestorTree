@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/components/people/person-form.tsx
  * @description Person edit/create form component
- * @version 1.1.0
- * @updated 2026-02-25
+ * @version 1.1.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -133,7 +133,7 @@ export function PersonForm({ person, defaultValues: extraDefaults, lockedGenerat
                   <FormItem>
                     <FormLabel>Họ</FormLabel>
                     <FormControl>
-                      <Input placeholder="Đặng" {...field} />
+                      <Input placeholder="Phan" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -368,7 +368,7 @@ export function PersonForm({ person, defaultValues: extraDefaults, lockedGenerat
                   <FormItem>
                     <FormLabel>Nơi sinh</FormLabel>
                     <FormControl>
-                      <Input placeholder="Hà Tĩnh" {...field} />
+                      <Input placeholder="Ninh Bình" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -447,7 +447,7 @@ export function PersonForm({ person, defaultValues: extraDefaults, lockedGenerat
                 <FormItem>
                   <FormLabel>Quê quán</FormLabel>
                   <FormControl>
-                    <Input placeholder="Thạch Lâm, Thạch Hà, Hà Tĩnh" {...field} />
+                    <Input placeholder="Duy Tiên, Ninh Bình" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

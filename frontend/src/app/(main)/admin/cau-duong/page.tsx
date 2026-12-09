@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/app/(main)/admin/cau-duong/page.tsx
  * @description Admin: Quản lý Lịch Cầu đương — tạo pool, phân công, ủy quyền, đổi ngày
- * @version 1.0.0
- * @updated 2026-02-25
+ * @version 1.0.1
+ * @updated 2026-12-08
  */
 
 'use client';
@@ -107,7 +107,7 @@ function PoolForm({
         <Input
           value={name}
           onChange={e => setName(e.target.value)}
-          placeholder="Nhánh ông Đặng Đình Nhân"
+          placeholder="Nhánh ông Phan Văn A"
         />
       </div>
       <div>
