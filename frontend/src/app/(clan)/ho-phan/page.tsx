@@ -554,9 +554,8 @@ export default async function HoPhanLandingPage() {
           </nav>
         </div>
         <p className="mx-auto mt-8 max-w-6xl border-t border-[#e9dcc0]/15 pt-5 text-center font-sans text-xs text-[#b8a888]">
-          Phần mềm gia phả{' '}
-          <Link href="/welcome" className="underline underline-offset-2 hover:text-[#f6e3a8]">AncestorTree</Link>
-          {' '}(mã nguồn mở, MIT)
+          Powered by{' '}
+          <a href="https://netfull.top/" className="underline underline-offset-2 hover:text-[#f6e3a8]">netFull</a>
         </p>
       </footer>
     </div>

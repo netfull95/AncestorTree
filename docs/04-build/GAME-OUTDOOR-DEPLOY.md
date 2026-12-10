@@ -88,6 +88,10 @@ Chưa thực hiện commit/push, migration cloud hay deploy trong phiên sửa U
 
 ## Chuẩn bị Supabase
 
+**Project mới chưa có bảng:** dùng [hướng dẫn khởi tạo Supabase](SUPABASE-FRESH-SETUP.md)
+và file `frontend/supabase/bootstrap/ancestortree-fresh.sql` để tạo toàn bộ schema một lần.
+Migration 25 riêng lẻ không đủ cho đăng nhập và các tính năng còn lại của ứng dụng.
+
 1. Xác minh đúng project và môi trường thử nghiệm. Trạng thái migration của project đích **chưa được kiểm tra trong phiên này**.
 2. Dự án cần schema nền và đăng nhập hiện có. Đối chiếu migrations đã áp dụng; không chạy lại hoặc reset toàn bộ database.
 3. Áp migration `20261209000025_game_outdoor.sql` trên môi trường thử nghiệm trước. Migration chỉ thêm bảng/RPC mới; không sửa dữ liệu gia phả.
