@@ -9,46 +9,13 @@
 import { supabase } from './supabase';
 import type { MemberRegistration, CreateRegistrationInput } from '@/types';
 
-const ALLOWED_CREATE_FIELDS = [
-  'full_name', 'gender', 'birth_year', 'birth_place',
-  'phone', 'email', 'parent_name', 'generation', 'chi',
-  'relationship', 'notes', 'honeypot',
-] as const;
-
-/**
- * Submit a public member registration (no auth required).
- * Returns the created registration or throws on error.
- */
-export async function submitRegistration(input: CreateRegistrationInput): Promise<MemberRegistration> {
-  // Anti-spam: honeypot must be empty
-  if (input.honeypot) {
-    // Silently "succeed" to not reveal the honeypot to bots
-    return { id: 'blocked', status: 'pending', full_name: '', gender: 1, created_at: '' } as MemberRegistration;
-  }
-
-  // Mass-assignment protection (OWASP A04)
-  const sanitized: Record<string, unknown> = {};
-  for (const key of ALLOWED_CREATE_FIELDS) {
-    if (key === 'honeypot') continue; // never persist honeypot
-    if (input[key] !== undefined && input[key] !== null && input[key] !== '') {
-      sanitized[key] = input[key];
-    }
-  }
-
-  if (!sanitized.full_name || typeof sanitized.full_name !== 'string' || (sanitized.full_name as string).trim().length < 2) {
-    throw new Error('Họ tên không hợp lệ');
-  }
-
-  sanitized.full_name = (sanitized.full_name as string).trim();
-
-  const { data, error } = await supabase
-    .from('member_registrations')
-    .insert(sanitized)
-    .select()
-    .single();
-
-  if (error) throw error;
-  return data;
+/** Public writes go through server validation and a shared database rate limit. */
+export async function submitRegistration(input: CreateRegistrationInput): Promise<void> {
+  const response = await fetch('/api/registrations', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Không gửi được đăng ký.');
 }
 
 /** Get all registrations (admin/editor only). */

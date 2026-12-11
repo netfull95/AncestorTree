@@ -9,7 +9,7 @@
 2. Vào **SQL Editor → New query**, dùng role **postgres**.
 3. Mở [ancestortree-fresh.sql](../../frontend/supabase/bootstrap/ancestortree-fresh.sql),
    sao chép **toàn bộ file** vào query rồi bấm **Run**. Không chạy riêng phần đang bôi đen.
-4. Kết quả thành công: `status = AncestorTree initialized`, `migrations_applied = 24`,
+4. Kết quả thành công: `status = AncestorTree initialized`, `migrations_applied = 26`,
    `outdoor_rooms = 1`.
 5. Mở <https://ancestortree-sooty.vercel.app/api/game/outdoor>.
    API phải trả HTTP 200 và `available: true`. Sau đó tải lại `/game`.
@@ -18,7 +18,7 @@ Không cần redeploy frontend khi chỉ thêm schema và vẫn dùng đúng URL
 Nếu API vẫn trả 503, kiểm tra Vercel dùng URL, anon key và service role key của **cùng project**.
 Không đưa key vào SQL hay gửi key qua chat.
 
-File gồm 22 migration ban đầu, migration 26 thiết lập project mới và migration 27 cập nhật họ tộc:
+File gồm 22 migration ban đầu và các migration 26–29: khởi tạo cloud, thông tin họ tộc, bảo mật và Google:
 
 - Các bảng gia phả, profiles, cấu hình, nội dung, đăng ký và game; RLS và các hàm/trigger tương ứng.
 - Bảng phòng chơi `game_outdoor_rooms`, RPC đọc/lưu ván theo version.
@@ -34,7 +34,8 @@ của chủ dự án. Nguồn gốc lịch sử và thủy tổ cũ của họ N
 không tự điền lịch sử/thủy tổ của họ Phan khi chưa có thông tin.
 
 Nếu đã chạy bản installer 23 migration trước đó, **không chạy lại installer**.
-Chỉ chạy [migration 27](../../frontend/supabase/migrations/20261210000027_phan_diep_son_settings.sql)
+Chạy tăng dần theo [hướng dẫn bảo mật và Google](SECURITY-GOOGLE-DEPLOY.md), gồm migration 27–29.
+Riêng thông tin họ tộc nằm trong [migration 27](../../frontend/supabase/migrations/20261210000027_phan_diep_son_settings.sql)
 trong SQL Editor, rồi tải lại trang web để tên/địa chỉ trong trang chủ và sidebar được cập nhật.
 Chạy riêng migration này không cần redeploy; Supabase CLI có thể áp lại nó an toàn khi đồng bộ lịch sử sau này.
 
@@ -93,4 +94,4 @@ docker stop ancestortree-bootstrap-test
 backfill, bucket, 8 ghi đồng thời chỉ một ghi thành công, từ chối chạy lại và rollback toàn bộ khi lỗi.
 Auth/Storage trong test dùng schema tối thiểu mô phỏng; chưa thay thế kiểm tra trên Supabase cloud.
 Người dùng đã chạy bản 23 migration trên project thật; API outdoor đã trả HTTP 200/available:true.
-Migration 27 đổi họ tộc chưa được áp cloud. Chưa kiểm tra hai tài khoản cùng ván trên cloud.
+Migration 27–29 chưa được xác nhận áp cloud. Chưa kiểm tra hai tài khoản cùng ván trên cloud.

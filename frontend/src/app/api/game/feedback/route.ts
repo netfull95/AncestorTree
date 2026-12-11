@@ -2,7 +2,7 @@
  * @project AncestorTree
  * @file src/app/api/game/feedback/route.ts
  * @description POST /api/game/feedback — "Góp ý với cụ từ" from the temple mini-game.
- *              Validates (zod), trims + length-limits, rate-limits per IP in memory and inserts
+ *              Validates (zod), trims + length-limits, rate-limits per account in Postgres and inserts
  *              into game_feedback with the service role. Never echoes contact data back;
  *              503 when the table / config is not available yet.
  * @version 1.1.0
@@ -13,48 +13,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServiceRoleClient } from '@/lib/supabase';
 import { gameAuthError, getGameViewer } from '@/lib/game-viewer';
+import { enforceRateLimit } from '@/lib/server-rate-limit';
 
 // TODO(game): '/api/game' is public only for local preview (proxy.ts). Require the
 // Google login (MINI-GAME-SPEC AD-02) before deploy; user_id is linked when a session exists.
 
 export const dynamic = 'force-dynamic';
 
-const RATE_MAX = 3;
-const RATE_WINDOW_MS = 10 * 60_000;
 const MAX_BODY_BYTES = 8_192;
-
-interface RateEntry {
-  count: number;
-  windowStart: number;
-}
-
-// Module-level store (self-hosted Next.js keeps it across requests; per-isolate on edge/serverless).
-const rateStore = new Map<string, RateEntry>();
-
-function clientIp(req: NextRequest): string {
-  return req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || req.headers.get('x-real-ip') || '0.0.0.0';
-}
-
-function pruneRateStore(now: number) {
-  if (rateStore.size < 5_000) return;
-  for (const [key, entry] of rateStore) {
-    if (now - entry.windowStart > RATE_WINDOW_MS) rateStore.delete(key);
-  }
-}
-
-/** Seconds until the IP may submit again, or 0 when allowed. */
-function retryAfter(ip: string, now: number): number {
-  const entry = rateStore.get(ip);
-  if (!entry || now - entry.windowStart > RATE_WINDOW_MS || entry.count < RATE_MAX) return 0;
-  return Math.max(1, Math.ceil((RATE_WINDOW_MS - (now - entry.windowStart)) / 1000));
-}
-
-function recordSubmission(ip: string, now: number) {
-  pruneRateStore(now);
-  const entry = rateStore.get(ip);
-  if (!entry || now - entry.windowStart > RATE_WINDOW_MS) rateStore.set(ip, { count: 1, windowStart: now });
-  else entry.count++;
-}
 
 /** Remove control characters (keep line breaks) and trim. */
 const cleanText = (v: string) =>
@@ -95,13 +61,9 @@ export async function POST(req: NextRequest) {
   const viewer = await getGameViewer(req);
   if (!viewer) return gameAuthError('login');
 
-  const now = Date.now();
-  const ip = clientIp(req);
-
-  const wait = retryAfter(ip, now);
-  if (wait > 0) {
-    return json({ error: 'Cháu gửi nhiều quá rồi, nghỉ một lát rồi gửi tiếp nhé.' }, 429, { 'Retry-After': String(wait) });
-  }
+  if (req.headers.get('origin') && req.headers.get('origin') !== req.nextUrl.origin) return json({error:'Nguồn yêu cầu không hợp lệ.'},403);
+  const limited = await enforceRateLimit(req, {scope:'feedback',max:3,seconds:600,userId:viewer.userId});
+  if (limited) return limited;
 
   const declared = Number(req.headers.get('content-length') ?? '0');
   if (declared > MAX_BODY_BYTES) return json({ error: 'Nội dung quá dài.' }, 413);
@@ -150,7 +112,6 @@ export async function POST(req: NextRequest) {
     return json(missing ? UNAVAILABLE : { error: 'Chưa gửi được góp ý, cháu thử lại sau nhé.' }, missing ? 503 : 500);
   }
 
-  recordSubmission(ip, now);
   // Never echo the submitted data (contact is PII).
   return json({ ok: true }, 201);
 }

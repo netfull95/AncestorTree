@@ -13,7 +13,7 @@ import { createServerClient } from '@supabase/ssr';
 
 // Guard: only enabled when DEBUG_AUTH=true (never expose in production without this flag)
 function isDebugEnabled(): boolean {
-  return process.env.DEBUG_AUTH === 'true';
+  return process.env.NODE_ENV !== 'production' && process.env.DEBUG_AUTH === 'true';
 }
 
 export async function GET(request: NextRequest) {
@@ -94,8 +94,8 @@ export async function GET(request: NextRequest) {
       networkUrl,
       cookieKeyUrl,
       expectedCookieName,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey ? `${anonKey.slice(0, 20)}…` : '(not set)',
-      SUPABASE_SERVICE_ROLE_KEY: serviceKey ? `${serviceKey.slice(0, 20)}…` : '(not set)',
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: !!anonKey,
+      SUPABASE_SERVICE_ROLE_KEY: !!serviceKey,
       BACKUP_DIR: process.env.BACKUP_DIR ?? '(not set)',
       NEXT_PUBLIC_CLAN_NAME: process.env.NEXT_PUBLIC_CLAN_NAME ?? '(not set)',
       MIDDLEWARE_LOG: process.env.MIDDLEWARE_LOG ?? '(not set)',

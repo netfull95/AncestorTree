@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import AdmZip from 'adm-zip';
+import { secureRequestAdmin } from '@/lib/server-session';
 
 /** All tables exported (profiles skipped — CTO Obs 3: UUID remapping) */
 const EXPORT_TABLES = [
@@ -27,12 +28,18 @@ const APP_VERSION = process.env.npm_package_version || '2.2.1';
 
 export async function POST(request: NextRequest) {
   try {
+    const isDesktop = process.env.DESKTOP_MODE === 'true' || process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true';
+    if (!isDesktop) {
+      if (request.headers.get('origin') !== request.nextUrl.origin) {
+        return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
+      }
+      if (!await secureRequestAdmin(request)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
     const body = await request.json().catch(() => ({}));
     const includeMedia: IncludeMedia = body.include_media ?? 'reference';
 
-    const isDesktop =
-      process.env.DESKTOP_MODE === 'true' ||
-      process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true';
 
     const zip = new AdmZip();
     const exportedData: Record<string, unknown[]> = {};
@@ -141,6 +148,7 @@ export async function POST(request: NextRequest) {
     return new NextResponse(new Uint8Array(zipBuffer), {
       headers: {
         'Content-Type': 'application/zip',
+        'Cache-Control': 'private, no-store',
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(zipBuffer.length),
       },

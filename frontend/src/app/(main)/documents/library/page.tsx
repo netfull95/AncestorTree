@@ -8,6 +8,7 @@
 
 'use client';
 
+import { documentFileUrl } from '@/lib/document-storage';
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useDocuments } from '@/hooks/use-documents';
@@ -161,7 +162,7 @@ function DocumentCard({ doc, personName }: { doc: ClanDocument; personName?: str
         <div className="h-40 bg-gray-100 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={doc.file_url}
+            src={documentFileUrl(doc.id, doc.file_url)}
             alt={doc.title}
             className="w-full h-full object-cover"
           />
@@ -201,7 +202,7 @@ function DocumentCard({ doc, personName }: { doc: ClanDocument; personName?: str
             {doc.file_size ? <span>{formatFileSize(doc.file_size)}</span> : null}
           </div>
           <a
-            href={doc.file_url}
+            href={documentFileUrl(doc.id, doc.file_url)}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1 text-emerald-600 hover:text-emerald-700"

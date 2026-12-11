@@ -24,6 +24,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { safeNextPath } from '@/lib/auth-redirect';
 
 // ─── Rate Limiting ────────────────────────────────────────────────────────────
 
@@ -39,7 +40,6 @@ const RATE_LIMITS: Record<string, { max: number; windowMs: number }> = {
   '/register':        { max: 10, windowMs: 60_000 },   // 10 page loads/min
   '/forgot-password': { max:  6, windowMs: 300_000 },  // 6 loads/5 min
   '/reset-password':  { max: 10, windowMs: 60_000 },   // 10 page loads/min
-  '/register-member': { max:  3, windowMs: 3_600_000 }, // 3 submissions/hour (anti-spam)
 };
 
 function _getClientIp(req: NextRequest): string {
@@ -74,10 +74,9 @@ function _checkRateLimit(ip: string, pathname: string): { allowed: boolean; retr
 }
 
 // Public paths: accessible without authentication (auth pages + landing + debug)
-// TODO(game): '/game' + '/api/game' are public only for local preview — replace with Google-login gate (MINI-GAME-SPEC AD-02) before deploy
-const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/welcome', '/council', '/ancestral-hall', '/register-member', '/api/debug', '/api/cron', '/game', '/api/game', '/ho-phan'];
+const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/welcome', '/council', '/ancestral-hall', '/register-member', '/api/debug', '/api/cron', '/game', '/api/game', '/ho-phan', '/auth/callback', '/api/registrations'];
 // Auth pages only: authenticated users are redirected away from these (not from /welcome or /api/*)
-const authPagePaths = ['/login', '/register', '/forgot-password', '/reset-password'];
+const authPagePaths = ['/login', '/register', '/forgot-password'];
 // Accessible when authenticated but NOT yet verified by admin
 const pendingVerificationPath = '/pending-verification';
 // All main app routes require authentication to protect personal data.
@@ -238,12 +237,29 @@ export async function proxy(request: NextRequest) {
     hasAuthCookie: authCookies.length > 0,
   });
 
+  const isPublic = publicPaths.some(path => pathname === path || pathname.startsWith(path + '/'));
+  const redirect = (path: string) => {
+    const target = NextResponse.redirect(new URL(path, request.url));
+    response.cookies.getAll().forEach(cookie => target.cookies.set(cookie));
+    return target;
+  };
+  let needsMfa = false;
+  if (user) {
+    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError && !isPublic) return NextResponse.json({error:'Không xác minh được phiên đăng nhập.'},{status:503});
+    needsMfa = !!assurance && assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2';
+    if (needsMfa && !isPublic) {
+      if (pathname.startsWith('/api/')) return NextResponse.json({error:'Cần xác thực hai bước.',reason:'mfa'},{status:403});
+      return redirect(`/login?mfa=1&next=${encodeURIComponent(safeNextPath(pathname + request.nextUrl.search))}`);
+    }
+  }
+
   // Public paths (landing, auth pages, api/debug) — always allow
   if (publicPaths.some(path => pathname === path || pathname.startsWith(path + '/'))) {
     // Redirect authenticated users away from auth pages only (not /welcome, not /api/*)
-    if (user && authPagePaths.some(p => pathname === p || pathname.startsWith(p + '/'))) {
+    if (user && !needsMfa && !request.nextUrl.searchParams.has('error') && authPagePaths.some(p => pathname === p || pathname.startsWith(p + '/'))) {
       mwLog('INFO', 'redirect', { pathname, destination: '/', reason: 'authenticated_on_auth_page' });
-      return NextResponse.redirect(new URL('/', request.url));
+      return redirect(safeNextPath(request.nextUrl.searchParams.get('next')));
     }
     mwLog('INFO', 'allow', { pathname, reason: 'public_path' });
     return response;
@@ -251,6 +267,7 @@ export async function proxy(request: NextRequest) {
 
   // Redirect unauthenticated users from protected pages
   if (!user && authRequiredPaths.some(path => pathname.startsWith(path))) {
+    if (pathname.startsWith('/api/')) return NextResponse.json({error:'Cần đăng nhập.'},{status:401});
     // Root path → clan landing page (not login) so visitors first see the clan introduction
     if (pathname === '/') {
       mwLog('INFO', 'redirect', { pathname, destination: '/ho-phan', reason: 'unauthenticated_root' });
@@ -261,33 +278,19 @@ export async function proxy(request: NextRequest) {
   }
 
   // Fetch profile for verification + role checks
-  // Try full query first; fall back to role-only if Sprint 12 columns not yet migrated
+  // Missing profile/security columns fail closed; no role-only fallback.
   if (user && (authRequiredPaths.some(path => pathname.startsWith(path)) || pathname === pendingVerificationPath)) {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let profile: Record<string, any> | null = null;
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('role, is_verified, is_suspended')
-        .eq('user_id', user.id)
-        .single();
-
-      if (error && !data) {
-        // Sprint 12 columns may not exist yet — fall back to role-only query
-        mwLog('WARN', 'profile_fallback', { pathname, error: error.message });
-        const { data: fallback } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('user_id', user.id)
-          .single();
-        profile = fallback;
-      } else {
-        profile = data;
+      const { data: profile, error } = await supabase
+        .from('profiles').select('role, is_verified, is_suspended').eq('user_id', user.id).single();
+      if (error || !profile) {
+        if (pathname.startsWith('/api/')) return NextResponse.json({error:'Không xác minh được quyền truy cập.'},{status:403});
+        return pathname === pendingVerificationPath ? response : redirect(pendingVerificationPath);
       }
 
       // Suspended users are blocked immediately (ISS-01: defense-in-depth)
-      if (profile?.is_suspended === true) {
+      if (profile.is_suspended === true) {
+        if (pathname.startsWith('/api/')) return NextResponse.json({error:'Tài khoản bị khóa.'},{status:403});
         mwLog('WARN', 'redirect', { pathname, destination: '/login?error=suspended', reason: 'suspended', userId: user.id });
         return NextResponse.redirect(new URL('/login?error=suspended', request.url));
       }
@@ -295,7 +298,8 @@ export async function proxy(request: NextRequest) {
       // Unverified users can only access /pending-verification (and sign out)
       // Admin and editor accounts bypass verification — they ARE the verifiers
       // Use !== true (not === false) so null/missing profile also blocks access (ISS-03)
-      if (!profile || (profile.is_verified !== true && profile.role !== 'admin' && profile.role !== 'editor')) {
+      if (profile.is_verified !== true && profile.role !== 'admin' && profile.role !== 'editor') {
+        if (pathname.startsWith('/api/')) return NextResponse.json({error:'Tài khoản chưa được xác minh.'},{status:403});
         if (pathname !== pendingVerificationPath) {
           mwLog('WARN', 'redirect', { pathname, destination: pendingVerificationPath, reason: 'unverified', userId: user.id });
           return NextResponse.redirect(new URL(pendingVerificationPath, request.url));
@@ -326,6 +330,7 @@ export async function proxy(request: NextRequest) {
         }
       }
     } catch (err) {
+      if (pathname.startsWith('/api/')) return NextResponse.json({error:'Không xác minh được quyền truy cập.'},{status:503});
       // On timeout/error, deny access — redirect to pending-verification as safe fallback (ISS-05)
       mwLog('ERROR', 'profile_check_failed', { pathname, error: err instanceof Error ? err.message : String(err) });
       if (pathname !== pendingVerificationPath) {
@@ -340,6 +345,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|_vercel/insights(?:/|$)|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

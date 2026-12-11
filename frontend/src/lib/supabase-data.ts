@@ -75,6 +75,13 @@ export async function createPerson(input: CreatePersonInput): Promise<Person> {
   return data;
 }
 
+/** Scoped editors add a child and its family relation in one authorized transaction. */
+export async function createPersonInFamily(input: CreatePersonInput, familyId: string): Promise<Person> {
+  const {data,error} = await supabase.rpc('create_person_in_family', {person_input:input,parent_family:familyId}).single();
+  if (error) throw error;
+  return data as Person;
+}
+
 export async function updatePerson(id: string, input: UpdatePersonInput): Promise<Person> {
   // Convert empty strings to null so PostgreSQL typed columns (DATE, URL) don't reject them
   const sanitized = Object.fromEntries(

@@ -59,7 +59,7 @@ export default function AdminSettingsPage() {
   const [hallHistory, setHallHistory] = useState('');
   const [ceremonies, setCeremonies] = useState<CeremonyScheduleItem[]>([]);
   // Login config
-  const [loginMethods, setLoginMethods] = useState<LoginMethod[]>(['email_password', 'email_otp']);
+  const [loginMethods, setLoginMethods] = useState<LoginMethod[]>(['email_password', 'email_otp', 'google']);
   const [isSavingLogin, setIsSavingLogin] = useState(false);
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export default function AdminSettingsPage() {
     setHallAddress(clanSettings.ancestral_hall_address ?? '');
     setHallHistory(clanSettings.ancestral_hall_history ?? '');
     setCeremonies((clanSettings.ceremony_schedule as CeremonyScheduleItem[]) ?? []);
-    setLoginMethods(clanSettings.login_config?.methods ?? ['email_password', 'email_otp']);
+    setLoginMethods(clanSettings.login_config?.methods ?? ['email_password', 'email_otp', 'google']);
   }, [clanSettings]);
 
   if (!isEditor) {
@@ -543,6 +543,13 @@ export default function AdminSettingsPage() {
               </div>
             </label>
 
+            <label className="flex items-start gap-3 rounded-lg border p-3">
+              <input type="checkbox" className="mt-0.5" checked={loginMethods.includes('google')}
+                onChange={event => setLoginMethods(previous => event.target.checked ? [...previous, 'google'] : previous.filter(method => method !== 'google'))} />
+              <div><p className="text-sm font-medium">Google</p>
+                <p className="text-xs text-muted-foreground">Cần bật Google provider và cấu hình OAuth trong Supabase trước khi sử dụng.</p>
+              </div>
+            </label>
             {/* OTP Email */}
             <label className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-muted/30 transition-colors">
               <input

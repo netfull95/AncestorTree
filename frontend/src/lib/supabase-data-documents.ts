@@ -9,6 +9,7 @@
  */
 
 import { supabase } from './supabase';
+import { DOCUMENT_BUCKET, DOCUMENT_PREFIX, privateDocumentPath } from './document-storage';
 import type { ClanDocument, DocumentCategory, CreateClanDocumentInput, UpdateClanDocumentInput } from '@/types';
 
 /** SEC-CRIT-01: Maximum document upload size (50 MB) */
@@ -129,17 +130,12 @@ export async function uploadDocumentFile(file: File, path: string): Promise<stri
     return `/api/media/documents/${path}`;
   }
 
-  const { error } = await supabase.storage
-    .from('media')
-    .upload(`documents/${path}`, file, { upsert: true });
-
+  const {data:{user},error:authError} = await supabase.auth.getUser();
+  if (authError || !user) throw new Error('Cần đăng nhập để tải tài liệu.');
+  const storagePath = `${user.id}/${crypto.randomUUID()}-${path.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+  const { error } = await supabase.storage.from(DOCUMENT_BUCKET).upload(storagePath,file,{upsert:false});
   if (error) throw error;
-
-  const { data: urlData } = supabase.storage
-    .from('media')
-    .getPublicUrl(`documents/${path}`);
-
-  return urlData.publicUrl;
+  return DOCUMENT_PREFIX + storagePath;
 }
 
 export async function deleteDocumentFile(fileUrl: string): Promise<void> {
@@ -152,23 +148,8 @@ export async function deleteDocumentFile(fileUrl: string): Promise<void> {
     return;
   }
 
-  // SEC-WARN-02: Use indexOf to handle URLs that contain multiple '/media/' segments.
-  // e.g. https://x.co/storage/v1/object/public/media/documents/media/file.pdf
-  // → correct path: 'documents/media/file.pdf' (not 'file.pdf')
-  const markerIdx = fileUrl.indexOf('/storage/v1/object/public/media/');
-  if (markerIdx !== -1) {
-    const storagePath = fileUrl.slice(markerIdx + '/storage/v1/object/public/media/'.length);
-    if (storagePath) {
-      await supabase.storage.from('media').remove([storagePath]);
-    }
-    return;
-  }
-  // Fallback: try splitting on last '/media/' occurrence
-  const lastMediaIdx = fileUrl.lastIndexOf('/media/');
-  if (lastMediaIdx !== -1) {
-    const storagePath = fileUrl.slice(lastMediaIdx + '/media/'.length);
-    if (storagePath) {
-      await supabase.storage.from('media').remove([storagePath]);
-    }
-  }
+  const storagePath = privateDocumentPath(fileUrl);
+  if (!storagePath) throw new Error('Tài liệu cũ cần chuyển sang kho riêng tư trước khi xóa.');
+  const {error} = await supabase.storage.from(DOCUMENT_BUCKET).remove([storagePath]);
+  if (error) throw error;
 }

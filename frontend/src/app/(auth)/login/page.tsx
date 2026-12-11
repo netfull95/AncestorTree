@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import { CLAN_NAME } from '@/lib/clan-config';
 import { useClanSettings } from '@/hooks/use-clan-settings';
 import { ShieldCheck, ArrowLeft, Loader2, Mail, KeyRound } from 'lucide-react';
+import { safeNextPath } from '@/lib/auth-redirect';
 import type { LoginMethod } from '@/types';
 
 // ─── TOTP second step ──────────────────────────────────────────────────────────
@@ -34,7 +35,7 @@ interface TotpStepProps {
 /** Where to go after login: `?next=/path` (same-origin paths only, e.g. back to /game), else home. */
 function postLoginPath(): string {
   const next = new URLSearchParams(window.location.search).get('next');
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/';
+  return safeNextPath(next);
 }
 
 function TotpStep({ factorId, onSuccess, onBack }: TotpStepProps) {
@@ -329,9 +330,10 @@ function LoginForm() {
   const clanInitial = parts.length > 1 ? (parts[parts.length - 1][0] ?? '?') : (parts[0][0] ?? '?');
 
   // Determine enabled methods (default: both)
-  const enabledMethods: LoginMethod[] = cs?.login_config?.methods ?? ['email_password', 'email_otp'];
+  const enabledMethods: LoginMethod[] = cs?.login_config?.methods ?? ['email_password', 'email_otp', 'google'];
   const hasPassword = enabledMethods.includes('email_password');
   const hasOtp = enabledMethods.includes('email_otp');
+  const hasGoogle = enabledMethods.includes('google');
 
   // Active tab: default to password if enabled, else OTP
   const defaultTab: 'password' | 'otp' = hasPassword ? 'password' : 'otp';
@@ -342,6 +344,28 @@ function LoginForm() {
 
   // MFA state
   const [totpFactorId, setTotpFactorId] = useState<string | null>(null);
+
+  // OAuth/OTP may arrive with an AAL1 session; show the same MFA step on return.
+  useEffect(() => {
+    let cancelled = false;
+    async function resumeMfa() {
+      const {data, error} = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error || data?.nextLevel !== 'aal2' || data.currentLevel === 'aal2') return;
+      const {data: factors} = await supabase.auth.mfa.listFactors();
+      const factor = factors?.totp.find(item => item.status === 'verified');
+      if (!cancelled && factor) setTotpFactorId(factor.id);
+    }
+    void resumeMfa();
+    return () => {cancelled = true;};
+  }, []);
+
+  const handleGoogle = async () => {
+    setIsLoading(true);
+    const callback = new URL('/auth/callback', window.location.origin);
+    callback.searchParams.set('next', postLoginPath());
+    const {error} = await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:callback.toString()}});
+    if (error) {toast.error('Chưa đăng nhập được Google. Vui lòng thử lại hoặc dùng email.');setIsLoading(false);}
+  };
 
   // Client-side brute-force backoff
   const [failCount, setFailCount] = useState(0);
@@ -363,6 +387,7 @@ function LoginForm() {
   const isLocked = lockedUntil > Date.now();
 
   useEffect(() => {
+    if (searchParams.get('error') === 'oauth') toast.error('Đăng nhập Google chưa hoàn tất. Vui lòng thử lại.');
     if (searchParams.get('error') === 'suspended') {
       toast.error('Tài khoản của bạn đã bị khoá. Vui lòng liên hệ quản trị viên.');
     }
@@ -379,7 +404,8 @@ function LoginForm() {
       setFailCount(0);
       setLockedUntil(0);
 
-      const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const { data: aalData, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aalError) throw new Error('Không xác minh được trạng thái xác thực hai bước.');
       if (aalData?.currentLevel === 'aal1' && aalData?.nextLevel === 'aal2') {
         const { data: factorsData } = await supabase.auth.mfa.listFactors();
         const totp = factorsData?.totp?.find((f) => f.status === 'verified');
@@ -446,6 +472,11 @@ function LoginForm() {
             />
           ) : (
             <>
+              {hasGoogle && (
+                <Button type="button" variant="outline" className="mb-5 w-full" disabled={isLoading} onClick={handleGoogle}>
+                  Đăng nhập bằng Google
+                </Button>
+              )}
               {/* Tab switcher — only shown when both methods are enabled */}
               {hasPassword && hasOtp && (
                 <div className="flex rounded-lg border bg-muted/40 p-1 mb-5 gap-1">

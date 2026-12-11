@@ -410,7 +410,7 @@ export interface CeremonyScheduleItem {
   description?: string;
 }
 
-export type LoginMethod = 'email_password' | 'email_otp';
+export type LoginMethod = 'email_password' | 'email_otp' | 'google';
 
 export interface LoginConfig {
   methods: LoginMethod[];

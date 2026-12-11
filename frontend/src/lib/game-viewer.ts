@@ -10,7 +10,7 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
+import { secureRequestUser } from '@/lib/server-session';
 import { createServiceRoleClient } from '@/lib/supabase';
 
 export interface GameViewer {
@@ -27,12 +27,9 @@ export async function getGameViewer(request: NextRequest): Promise<GameViewer | 
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon || process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true') return null;
   try {
-    const client = createServerClient(url, anon, {
-      cookies: { getAll: () => request.cookies.getAll(), setAll: () => {} },
-    });
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), AUTH_TIMEOUT_MS));
-    const result = await Promise.race([client.auth.getUser(), timeout]);
-    const userId = result?.data.user?.id;
+    const result = await Promise.race([secureRequestUser(request), timeout]);
+    const userId = result?.user.id;
     if (!userId) return null;
 
     const { data: profile, error: profileError } = await createServiceRoleClient()

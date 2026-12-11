@@ -13,6 +13,7 @@ import {
   getPeople,
   getPerson,
   createPerson,
+  createPersonInFamily,
   updatePerson,
   deletePerson,
   searchPeople,
@@ -107,6 +108,18 @@ export function useDeletePerson() {
     mutationFn: (id: string) => deletePerson(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: peopleKeys.all });
+    },
+  });
+}
+
+export function useCreatePersonInFamily() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({input,familyId}: {input:CreatePersonInput;familyId:string}) => createPersonInFamily(input,familyId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({queryKey:peopleKeys.all});
+      queryClient.invalidateQueries({queryKey:['families']});
+      queryClient.invalidateQueries({queryKey:['tree']});
     },
   });
 }

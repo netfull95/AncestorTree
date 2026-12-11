@@ -8,6 +8,7 @@
 
 'use client';
 
+import { useAuth } from '@/components/auth/auth-provider';
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -16,7 +17,7 @@ import {
   useCreateSpouseFamily,
   useAddChildToFamilyMutation,
 } from '@/hooks/use-families';
-import { useSearchPeople, useCreatePerson } from '@/hooks/use-people';
+import { useSearchPeople, useCreatePerson, useCreatePersonInFamily } from '@/hooks/use-people';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -250,6 +251,9 @@ function AddRelationDialog({
   const [tab, setTab] = useState<'new' | 'existing'>('new');
   const [isSaving, setIsSaving] = useState(false);
   const createPersonMutation = useCreatePerson();
+  const scopedCreate = useCreatePersonInFamily();
+  const {profile} = useAuth();
+  const scopedEditor = profile?.role === 'editor' && !!profile.edit_root_person_id;
   const createSpouseFamilyMutation = useCreateSpouseFamily();
   const addChildMutation = useAddChildToFamilyMutation(currentPerson.id);
 
@@ -267,7 +271,10 @@ function AddRelationDialog({
   const handleCreateNew = async (data: QuickPersonData) => {
     setIsSaving(true);
     try {
-      const newPerson = await createPersonMutation.mutateAsync({
+      if (scopedEditor && (mode !== 'child' || !targetFamilyId)) {
+        throw new Error('Biên tập viên nhánh có thể thêm con trong gia đình đã có. Nhờ quản trị viên thay đổi quan hệ khác.');
+      }
+      const input = {
         handle: generateHandle(data.display_name),
         display_name: data.display_name,
         gender: data.gender,
@@ -275,10 +282,15 @@ function AddRelationDialog({
         birth_year: data.birth_year ? Number(data.birth_year) : undefined,
         is_living: true,
         is_patrilineal: data.gender === 1,
-        privacy_level: 0,
-      });
+        privacy_level: 1,
+      };
+      const newPerson = scopedEditor
+        ? await scopedCreate.mutateAsync({input,familyId:targetFamilyId!})
+        : await createPersonMutation.mutateAsync(input);
 
-      if (mode === 'spouse') {
+      if (scopedEditor) {
+        // The RPC has already attached the child atomically.
+      } else if (mode === 'spouse') {
         await createSpouseFamilyMutation.mutateAsync({
           personId: currentPerson.id,
           personGender: currentPerson.gender,
@@ -305,6 +317,7 @@ function AddRelationDialog({
   };
 
   const handleSelectExisting = async (person: Person) => {
+    if (scopedEditor) {toast.error('Nhờ quản trị viên thay đổi quan hệ của thành viên đã có.');return;}
     setIsSaving(true);
     try {
       if (mode === 'spouse') {

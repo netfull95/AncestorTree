@@ -100,4 +100,19 @@ trùng khi nhiều lượt đọc diễn ra đồng thời.
   xác thực lệnh ghi, RPC server-only và CAS.
 - Chưa kiểm tra dashboard/policy thực tế cloud, MFA bằng tài khoản thật, dependency audit
   hoặc tải. Không có kết luận website đã bị khai thác.
-- Báo cáo là kết quả review; chưa thực hiện các thay đổi khắc phục bảo mật trên.
+- Các phát hiện mô tả phiên bản được review ban đầu; trạng thái khắc phục bên dưới.
+
+## Trạng thái khắc phục local
+
+Đã triển khai code/migration cho cả 6 phát hiện và CSP nền tảng; chưa xác nhận deploy hoặc áp
+cloud. Migration 28 siết RLS/MFA/suspension, tách bucket private, thu hồi INSERT đăng ký và
+thêm rate limit PostgreSQL. Migration 29 thêm Google. API/server action dùng service role
+đã bổ sung kiểm tra quyền caller, gồm GEDCOM, backup/restore và xóa tài khoản.
+
+Đã đạt 27 security tests, 37 outdoor tests, TypeScript, lint file thay đổi, build production
+và bộ kiểm tra PostgreSQL 17 cô lập. Review bổ sung đã xử lý thiếu guard tại GEDCOM/server
+action, từ chối backup chứa URL tài liệu legacy trước DELETE và làm mới cây khi thêm con.
+
+Cần chạy migration, chuyển/xóa bản tài liệu public cũ nếu có, cấu hình Google và triển khai.
+Chưa kiểm thử provider Google/MFA, Storage thật hoặc tải production. Restore hiện chưa
+atomic cho mọi lỗi; CSP còn inline script. Xem [hướng dẫn triển khai](../04-build/SECURITY-GOOGLE-DEPLOY.md).

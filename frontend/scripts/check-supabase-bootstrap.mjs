@@ -22,11 +22,19 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
   SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $$;
 GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$
+  SELECT COALESCE(NULLIF(current_setting('request.jwt.claims',true),''),'{}')::jsonb;
+$$;
+CREATE TABLE auth.mfa_factors(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid REFERENCES auth.users(id),status text);
+CREATE TABLE auth.sessions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid REFERENCES auth.users(id));
+CREATE TABLE auth.refresh_tokens(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,user_id text);
 CREATE SCHEMA storage;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean,
   file_size_limit bigint, allowed_mime_types text[]);
 CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text);
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA storage TO anon,authenticated,service_role;
+GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO anon,authenticated,service_role;
 INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-000000000001', 'before@example.invalid');
 `;
 
@@ -64,6 +72,46 @@ try {
     `SET ROLE service_role; SELECT public.game_outdoor_commit(${Number(before.version)}, '{"schema":1,"testWriter":${i}}');`], { encoding: 'utf8' })));
   assert.equal(competing.filter(result => result.stdout.trim() === 't').length, 1, 'One concurrent writer succeeds');
 
+  // Synthetic authorization regression checks against the patched schema only.
+  const editor = "SET ROLE authenticated; SET request.jwt.claim.sub='00000000-0000-4000-8000-000000000001';";
+  const viewer = "SET ROLE authenticated; SET request.jwt.claim.sub='00000000-0000-4000-8000-000000000002';";
+  sql(`INSERT INTO public.people(id,handle,display_name,gender) VALUES
+    ('10000000-0000-4000-8000-000000000001','fixture-root','Fixture root',1),
+    ('10000000-0000-4000-8000-000000000002','fixture-other','Fixture other',1);
+    INSERT INTO public.families(id,handle,father_id) VALUES
+    ('20000000-0000-4000-8000-000000000001','fixture-family','10000000-0000-4000-8000-000000000001');
+    UPDATE public.profiles SET role='editor',is_verified=true,edit_root_person_id='10000000-0000-4000-8000-000000000001'
+    WHERE user_id='00000000-0000-4000-8000-000000000001';`);
+  assert.equal(sql(editor+"SELECT public.can_edit_person('10000000-0000-4000-8000-000000000001');"),'t');
+  assert.equal(sql(editor+"SELECT public.can_edit_person('10000000-0000-4000-8000-000000000002');"),'f');
+  assert.equal(sql(editor+"WITH changed AS (UPDATE public.people SET notes='authorized' WHERE handle='fixture-root' RETURNING id) SELECT count(*) FROM changed;"),'1');
+  assert.equal(sql(editor+"WITH changed AS (UPDATE public.people SET notes='outside' WHERE handle='fixture-other' RETURNING id) SELECT count(*) FROM changed;"),'0');
+  assert.equal(sql(editor+`SELECT (public.create_person_in_family('{"handle":"fixture-child","display_name":"Fixture child","gender":1}', '20000000-0000-4000-8000-000000000001')).handle;`),'fixture-child');
+  assert.equal(sql("SELECT count(*) FROM public.children c JOIN public.people p ON c.person_id=p.id WHERE p.handle='fixture-child';"),'1');
+  assert.equal(sql("SELECT has_table_privilege('anon','public.member_registrations','INSERT') OR has_table_privilege('authenticated','public.member_registrations','INSERT');"),'f');
+  assert.equal(sql("SELECT public FROM storage.buckets WHERE id='documents';"),'f');
+  sql(`INSERT INTO public.clan_documents(title,file_url,privacy_level) VALUES ('Visible fixture','storage://documents/fixture/public.pdf',0),('Private fixture','storage://documents/fixture/private.pdf',2);
+    INSERT INTO storage.objects(bucket_id,name) VALUES ('documents','fixture/public.pdf'),('documents','fixture/private.pdf');`);
+  assert.equal(sql(viewer+"SELECT count(*) FROM storage.objects WHERE bucket_id='documents';"),'0','Unverified viewer cannot read documents');
+  sql("UPDATE public.profiles SET is_verified=true WHERE user_id='00000000-0000-4000-8000-000000000002';");
+  assert.equal(sql(viewer+"SELECT count(*) FROM storage.objects WHERE bucket_id='documents';"),'1','Verified viewer reads permitted files');
+  assert.equal(sql(editor+"SELECT count(*) FROM storage.objects WHERE bucket_id='documents';"),'2');
+  sql("INSERT INTO auth.mfa_factors(user_id,status) VALUES ('00000000-0000-4000-8000-000000000001','verified');");
+  assert.equal(sql(editor+"SELECT public.has_secure_session();"),'f');
+  assert.equal(sql(editor+"SELECT count(*) FROM public.people;"),'0');
+  assert.equal(sql(editor+`SET request.jwt.claims='{"aal":"aal2"}'; SELECT public.has_secure_session();`),'t');
+  sql(`INSERT INTO auth.sessions(user_id) VALUES ('00000000-0000-4000-8000-000000000001');
+    INSERT INTO auth.refresh_tokens(user_id) VALUES ('00000000-0000-4000-8000-000000000001');
+    UPDATE public.profiles SET is_suspended=true WHERE user_id='00000000-0000-4000-8000-000000000001';`);
+  assert.equal(sql(editor+`SET request.jwt.claims='{"aal":"aal2"}'; SELECT public.has_secure_session();`),'f');
+  assert.equal(sql('SELECT (SELECT count(*) FROM auth.sessions)+(SELECT count(*) FROM auth.refresh_tokens);'),'0');
+  sql("UPDATE public.profiles SET is_suspended=false WHERE user_id='00000000-0000-4000-8000-000000000001'; DELETE FROM auth.mfa_factors;");
+  const limits = await Promise.all(Array.from({length:8},()=>run('docker',[...args('postgres'),'-c',
+    "SET ROLE service_role; SELECT public.consume_api_limit('synthetic-limit',3,60)->>'allowed';"],{encoding:'utf8'})));
+  assert.equal(limits.filter(result=>result.stdout.trim()==='true').length,3,'Shared limiter admits exactly three simultaneous requests');
+  assert.equal(sql("SELECT has_function_privilege('authenticated','public.consume_api_limit(text,integer,integer)','EXECUTE');"),'f');
+  console.log('PASS: scoped editor, atomic child, MFA, suspension/session revocation, document visibility, registration grants and concurrent shared limits.');
+
   // Support migration must preserve existing account privileges and bucket settings.
   sql("UPDATE public.profiles SET role='admin',is_verified=true WHERE user_id='00000000-0000-4000-8000-000000000001'; UPDATE storage.buckets SET file_size_limit=123456 WHERE id='media';");
   sql(support);
@@ -87,6 +135,6 @@ try {
   console.log(`PASS: ${count} migrations on blank PostgreSQL; RLS/grants, signup/backfill, media bucket, CAS concurrency, safe rerun refusal and complete rollback.`);
   console.log('Limit: Auth/Storage schemas are minimal fixtures, not the complete Supabase services.');
 } catch (error) {
-  console.error(error.stderr?.toString() || error.message);
+  console.error(error.stderr?.toString() || error.stack);
   process.exitCode = 1;
 }

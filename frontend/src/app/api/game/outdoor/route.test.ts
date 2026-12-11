@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
 import type { OutdoorState } from '@/lib/game-outdoor';
+vi.mock('@/lib/server-rate-limit', () => ({ enforceRateLimit: vi.fn(async () => null) }));
 const fixture = vi.hoisted(() => ({ version: 0, state: null as OutdoorState | null, now: 1_000_000, unavailable: false }));
 vi.mock('@/lib/game-viewer', () => ({
   getGameViewer: vi.fn(async (r: NextRequest) => r.headers.get('x-test-user') ? { userId: r.headers.get('x-test-user'), verified: false } : null),

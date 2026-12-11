@@ -153,9 +153,9 @@ function DocumentForm({
         <Select value={privacyLevel.toString()} onValueChange={v => setPrivacyLevel(parseInt(v))}>
           <SelectTrigger><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="0">Công khai (ai cũng xem được)</SelectItem>
-            <SelectItem value="1">Thành viên (đăng nhập mới xem)</SelectItem>
-            <SelectItem value="2">Nội bộ (chỉ quản trị viên)</SelectItem>
+            <SelectItem value="0">Thành viên đã xác minh</SelectItem>
+            <SelectItem value="1">Ban quản trị / biên tập viên</SelectItem>
+            <SelectItem value="2">Nội bộ (ban quản trị / biên tập viên)</SelectItem>
           </SelectContent>
         </Select>
       </div>

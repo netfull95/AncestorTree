@@ -13,8 +13,9 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { gameAuthError, getGameViewer } from '@/lib/game-viewer';
+import { enforceRateLimit } from '@/lib/server-rate-limit';
 import type { GameGuestbookEntry } from '@/types';
-import { clientIp, guestbookSchema, isMissingTable, serviceClient, takeRateLimit } from './guestbook-utils';
+import { guestbookSchema, isMissingTable, serviceClient } from './guestbook-utils';
 
 const TABLE = 'game_guestbook_entries';
 const LIST_LIMIT = 30;
@@ -75,14 +76,9 @@ export async function POST(request: NextRequest) {
   }
   const { display_name, message, website } = parsed.data;
 
-  const retryAfter = takeRateLimit(clientIp(request.headers));
-  if (retryAfter > 0) {
-    return json(
-      { error: 'Bạn đã gửi nhiều lời nhắn. Vui lòng thử lại sau ít phút.' },
-      429,
-      { 'Retry-After': String(retryAfter) },
-    );
-  }
+  if (request.headers.get('origin') && request.headers.get('origin') !== request.nextUrl.origin) return json({error:'Nguồn yêu cầu không hợp lệ.'},403);
+  const limited = await enforceRateLimit(request, {scope:'guestbook',max:3,seconds:600,userId:viewer.userId});
+  if (limited) return limited;
 
   // Honeypot filled → pretend success, store nothing.
   if (website) return json({ ok: true, status: 'pending' }, 201);

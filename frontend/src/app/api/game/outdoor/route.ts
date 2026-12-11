@@ -7,6 +7,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { enforceRateLimit } from '@/lib/server-rate-limit';
 import { createServiceRoleClient } from '@/lib/supabase';
 import { getGameViewer, gameAuthError } from '@/lib/game-viewer';
 import { advanceOutdoor, applyOutdoor, createOutdoorState, outdoorSnapshot, OutdoorError, type OutdoorState } from '@/lib/game-outdoor';
@@ -27,6 +28,8 @@ const reply = (body: unknown, status = 200) => NextResponse.json(body, { status,
 
 async function handle(request: NextRequest, mutation: boolean) {
   if (process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true') return reply({ error: 'Khu vui chơi chỉ có trên web.' }, 404);
+  const ipLimit = await enforceRateLimit(request, {scope:mutation ? 'outdoor-write-ip' : 'outdoor-read-ip',max:600,seconds:60});
+  if (ipLimit) return ipLimit;
   let body: z.infer<typeof bodySchema> | null = null;
   if (mutation) {
     const origin = request.headers.get('origin');
@@ -42,6 +45,10 @@ async function handle(request: NextRequest, mutation: boolean) {
   const validSession = z.string().uuid().safeParse(session);
   const viewer = validSession.success ? await getGameViewer(request) : null;
   if (mutation && !viewer) return gameAuthError('login');
+  if (viewer) {
+    const userLimit = await enforceRateLimit(request, {scope:mutation ? 'outdoor-write-user' : 'outdoor-read-user',max:180,seconds:60,userId:viewer.userId});
+    if (userLimit) return userLimit;
+  }
   const key = viewer && validSession.success ? `${viewer.userId}:${validSession.data}` : null;
   try {
     const db = createServiceRoleClient();

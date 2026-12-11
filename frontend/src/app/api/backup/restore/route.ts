@@ -12,6 +12,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import AdmZip from 'adm-zip';
+import { privateDocumentPath } from '@/lib/document-storage';
+import { secureRequestAdmin } from '@/lib/server-session';
 
 /** 500 MB max import file */
 const MAX_IMPORT_SIZE = 500 * 1024 * 1024;
@@ -88,12 +90,21 @@ const TABLE_COLUMNS: Record<string, Set<string>> = {
   ]),
   clan_documents: new Set([
     'id', 'title', 'description', 'file_url', 'file_type', 'file_size',
-    'category', 'tags', 'person_id', 'uploaded_by', 'created_at', 'updated_at',
+    'category', 'tags', 'person_id', 'uploaded_by', 'privacy_level', 'created_at', 'updated_at',
   ]),
 };
 
 export async function POST(request: NextRequest) {
   try {
+    const isDesktop = process.env.DESKTOP_MODE === 'true' || process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true';
+    if (!isDesktop) {
+      if (request.headers.get('origin') !== request.nextUrl.origin) {
+        return NextResponse.json({ error: 'Forbidden origin' }, { status: 403 });
+      }
+      if (!await secureRequestAdmin(request)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     if (!file) {
@@ -128,9 +139,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const isDesktop =
-      process.env.DESKTOP_MODE === 'true' ||
-      process.env.NEXT_PUBLIC_DESKTOP_MODE === 'true';
+
+    // Validate every table before any destructive operation.
+    for (const table of IMPORT_TABLES) {
+      const rows = manifest.tables[table];
+      if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+        return NextResponse.json({ error: `Backup thiếu hoặc sai định dạng bảng ${table}` }, { status: 400 });
+      }
+    }
+    if (!isDesktop && manifest.tables.clan_documents.some((row: Record<string, unknown>) =>
+      typeof row.file_url !== 'string' || !privateDocumentPath(row.file_url))) {
+      return NextResponse.json({ error: 'Backup chứa tài liệu public cũ. Chuyển tài liệu sang bucket private và tạo backup mới trước khi khôi phục.' }, { status: 400 });
+    }
 
     let totalInserted = 0;
     const errors: string[] = [];

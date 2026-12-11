@@ -45,14 +45,9 @@ export async function deleteUserAccount(userId: string): Promise<void> {
   const { data: { user: caller } } = await supabase.auth.getUser();
   if (!caller) throw new Error('Unauthorized: not authenticated');
 
-  const { data: callerProfile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('user_id', caller.id)
-    .single();
-
-  if (callerProfile?.role !== 'admin') {
-    throw new Error('Unauthorized: admin role required');
+  const { data: activeAdmin, error: permissionError } = await supabase.rpc('is_active_admin');
+  if (permissionError || activeAdmin !== true) {
+    throw new Error('Unauthorized: active admin with completed MFA required');
   }
 
   const adminClient = createServiceRoleClient();

@@ -2,7 +2,7 @@
  * @project AncestorTree
  * @file src/app/api/game/guestbook/guestbook-utils.ts
  * @description Server helpers for the mini-game guestbook API: input sanitising, zod schema,
- *              per-IP in-memory rate limit, service-role client and "table missing" detection.
+ *              service-role client and "table missing" detection.
  * @version 1.0.0
  * @updated 2026-12-03
  */
@@ -55,39 +55,6 @@ export const guestbookSchema = z.object({
   /** Honeypot: hidden field, must stay empty. */
   website: z.string().max(200).optional(),
 });
-
-// ─── Rate limit (per IP, in-memory, passive cleanup) ─────────────────────────
-
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_POSTS = 3;
-const MAX_KEYS = 5000;
-const hits = new Map<string, number[]>();
-
-export function clientIp(headers: Headers): string {
-  const fwd = headers.get('x-forwarded-for');
-  if (fwd) {
-    const first = fwd.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return headers.get('x-real-ip')?.trim() || 'unknown';
-}
-
-/** Records one hit for `key`; returns seconds to wait when over the limit, else 0. */
-export function takeRateLimit(key: string, now = Date.now()): number {
-  if (hits.size > MAX_KEYS) {
-    for (const [k, list] of hits) {
-      if (list.every((t) => now - t >= WINDOW_MS)) hits.delete(k);
-    }
-  }
-  const recent = (hits.get(key) ?? []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_POSTS) {
-    hits.set(key, recent);
-    return Math.max(1, Math.ceil((recent[0] + WINDOW_MS - now) / 1000));
-  }
-  recent.push(now);
-  hits.set(key, recent);
-  return 0;
-}
 
 // ─── Supabase ────────────────────────────────────────────────────────────────
 

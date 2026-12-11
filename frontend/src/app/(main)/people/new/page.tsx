@@ -8,6 +8,7 @@
 
 'use client';
 
+import { useAuth } from '@/components/auth/auth-provider';
 import { useState } from 'react';
 import { useCreatePerson } from '@/hooks/use-people';
 import { useAddPersonToParentFamily } from '@/hooks/use-families';
@@ -131,11 +132,20 @@ function PersonCombobox({ label, selected, onSelect, excludeId }: PersonCombobox
 
 export default function NewPersonPage() {
   const router = useRouter();
+  const {profile} = useAuth();
   const createMutation = useCreatePerson();
   const addToParentMutation = useAddPersonToParentFamily();
 
   const [selectedFather, setSelectedFather] = useState<Person | null>(null);
   const [selectedMother, setSelectedMother] = useState<Person | null>(null);
+
+  if (profile?.role === 'editor' && profile.edit_root_person_id) {
+    return <div className="container mx-auto max-w-2xl space-y-4 p-6">
+      <h1 className="text-xl font-semibold">Thêm thành viên trong nhánh</h1>
+      <p>Mở hồ sơ cha hoặc mẹ thuộc nhánh của bạn, chọn gia đình đã có rồi thêm con. Việc tạo gia đình hoặc đổi quan hệ do quản trị viên thực hiện.</p>
+      <Button asChild><Link href={`/people/${profile.edit_root_person_id}`}>Mở nhánh được phân công</Link></Button>
+    </div>;
+  }
 
   // Derived: locked generation from parent (father takes priority, fall back to mother)
   const lockedGeneration = selectedFather
