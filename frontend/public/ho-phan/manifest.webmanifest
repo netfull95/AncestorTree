@@ -1,0 +1,17 @@
+{
+  "id": "/ho-phan",
+  "name": "Họ Phan làng Điệp Sơn",
+  "short_name": "Họ Phan",
+  "description": "Website Họ Phan làng Điệp Sơn: tìm hiểu dòng họ, gia phả và về thăm nhà thờ họ.",
+  "lang": "vi",
+  "start_url": "/ho-phan",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7efe0",
+  "theme_color": "#8b1e1e",
+  "icons": [
+    { "src": "/ho-phan/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ho-phan/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ho-phan/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

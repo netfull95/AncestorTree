@@ -22,6 +22,12 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  manifest: '/ho-phan/manifest.webmanifest',
+  appleWebApp: { capable: true, title: 'Họ Phan', statusBarStyle: 'default' },
+  icons: {
+    icon: [{ url: '/ho-phan/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
+    apple: [{ url: '/ho-phan/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
   title: {
     default: `Gia Phả Điện Tử - ${CLAN_FULL_NAME}`,
     template: `%s | Gia Phả ${CLAN_NAME}`,

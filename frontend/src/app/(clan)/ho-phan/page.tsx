@@ -18,6 +18,7 @@ import {
   Navigation, Phone, ScrollText, Sparkles, UserPlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { InstallShortcut } from '@/components/clan/install-shortcut';
 import { CLAN_FULL_NAME, CLAN_NAME } from '@/lib/clan-config';
 import type { ClanSettings } from '@/types';
 import {
@@ -211,6 +212,7 @@ export default async function HoPhanLandingPage() {
                 </Link>
               </Button>
             </div>
+            <InstallShortcut />
             <p className="mt-5 font-sans text-sm text-[#f3e6c8]">
               Đã là thành viên?{' '}
               <Link href="/login" className="inline-flex items-center gap-1 font-semibold text-[#f6e3a8] underline underline-offset-4 hover:text-white">
