@@ -1,3 +1,6 @@
+export const OAUTH_NEXT_COOKIE = 'ancestor-oauth-next';
+export const OAUTH_CALLBACK_PATH = '/auth/callback';
+
 /** Return only same-origin application paths, including after OAuth/MFA. */
 export function safeNextPath(input: string | null | undefined): string {
   if (!input || !input.startsWith('/') || input.startsWith('//')) return '/';

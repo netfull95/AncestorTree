@@ -10,6 +10,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ import { toast } from 'sonner';
 import { CLAN_NAME } from '@/lib/clan-config';
 import { useClanSettings } from '@/hooks/use-clan-settings';
 import { ShieldCheck, ArrowLeft, Loader2, Mail, KeyRound } from 'lucide-react';
-import { safeNextPath } from '@/lib/auth-redirect';
+import { OAUTH_CALLBACK_PATH, OAUTH_NEXT_COOKIE, safeNextPath } from '@/lib/auth-redirect';
 import type { LoginMethod } from '@/types';
 
 // ─── TOTP second step ──────────────────────────────────────────────────────────
@@ -361,10 +362,19 @@ function LoginForm() {
 
   const handleGoogle = async () => {
     setIsLoading(true);
-    const callback = new URL('/auth/callback', window.location.origin);
-    callback.searchParams.set('next', postLoginPath());
-    const {error} = await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:callback.toString()}});
-    if (error) {toast.error('Chưa đăng nhập được Google. Vui lòng thử lại hoặc dùng email.');setIsLoading(false);}
+    try {
+      // Keep redirectTo identical to the Supabase allowlist entry. The short-lived
+      // cookie carries only an application path, never credentials or OAuth state.
+      document.cookie = `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(postLoginPath())}; Path=${OAUTH_CALLBACK_PATH}; Max-Age=600; SameSite=Lax${window.location.protocol === 'https:' ? '; Secure' : ''}`;
+      const callback = new URL(OAUTH_CALLBACK_PATH, window.location.origin);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google', options: { redirectTo: callback.toString() },
+      });
+      if (error) throw error;
+    } catch {
+      toast.error('Chưa đăng nhập được Google. Vui lòng thử lại hoặc dùng email.');
+      setIsLoading(false);
+    }
   };
 
   // Client-side brute-force backoff
@@ -474,6 +484,7 @@ function LoginForm() {
             <>
               {hasGoogle && (
                 <Button type="button" variant="outline" className="mb-5 w-full" disabled={isLoading} onClick={handleGoogle}>
+                  <Image src="/icons/google.png" alt="" aria-hidden="true" width={20} height={20} className="size-5 shrink-0 object-contain" />
                   Đăng nhập bằng Google
                 </Button>
               )}

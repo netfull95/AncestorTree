@@ -77,6 +77,16 @@ cần do người quản lý cấu hình; chưa xác minh provider Google trên 
 Tài khoản Google mới vẫn là viewer chưa xác minh; không tự trở thành admin.
 Muốn cấp admin đầu tiên, dùng hướng dẫn trong [Supabase setup](SUPABASE-FRESH-SETUP.md).
 
+Nếu đăng nhập Google quay về `http://localhost:3000/`, kiểm tra **URL Configuration**
+trong đúng project Supabase: Site URL phải là domain Production và Redirect URLs phải
+có chính xác `https://ancestortree-sooty.vercel.app/auth/callback`. Supabase có thể dùng
+Site URL làm fallback khi redirect không được chấp nhận. Callback gửi từ frontend không
+có query `next`; đích quay lại được giữ trong cookie 10 phút, kiểm tra same-origin và xóa
+khi callback hoàn tất. Sau khi lưu cấu hình, bắt đầu lại từ trang login; không dùng lại mã OAuth cũ.
+
+Biểu tượng trên nút Google dùng asset chính thức từ
+<https://developers.google.com/identity/images/g-logo.png>, lưu tại `frontend/public/icons/google.png`.
+
 ## 4. Triển khai và xác minh
 
 Sau khi provider và migration sẵn sàng, deploy code mới lên Vercel.

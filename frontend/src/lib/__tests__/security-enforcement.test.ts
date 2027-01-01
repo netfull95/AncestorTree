@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
-import { safeNextPath } from '../auth-redirect';
+import { OAUTH_NEXT_COOKIE, safeNextPath } from '../auth-redirect';
 import { privateDocumentPath } from '../document-storage';
 import { registrationSchema } from '../registration-schema';
 
@@ -80,6 +80,21 @@ describe('shared limiter and registration input', () => {
 });
 
 describe('OAuth callback', () => {
+  it.each([
+    ['/game?visit=1', '/game?visit=1'],
+    ['https://outside.invalid/', '/'],
+    ['//outside.invalid/', '/'],
+  ])('uses a safe destination cookie and clears it: %s', async (destination, expected) => {
+    mocks.exchange.mockResolvedValue({ error: null });
+    mocks.assurance.mockResolvedValue({ data: { currentLevel: 'aal1', nextLevel: 'aal1' }, error: null });
+    const response = await callback(new NextRequest('https://app.invalid/auth/callback?code=synthetic', {
+      headers: { cookie: `${OAUTH_NEXT_COOKIE}=${encodeURIComponent(destination)}` },
+    }));
+    expect(response.headers.get('location')).toBe(`https://app.invalid${expected}`);
+    expect(response.cookies.get(OAUTH_NEXT_COOKIE)?.maxAge).toBe(0);
+    expect(response.cookies.get(OAUTH_NEXT_COOKIE)?.path).toBe('/auth/callback');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
   it('keeps exchanged cookies while directing enrolled users to MFA', async () => {
     mocks.exchange.mockImplementation(async () => {
       mocks.server.mock.calls[0][2].cookies.setAll([{name:'synthetic-session',value:'test',options:{httpOnly:true}}]);
@@ -95,6 +110,7 @@ describe('OAuth callback', () => {
     mocks.exchange.mockResolvedValue({error:{message:'invalid'}});
     const response = await callback(new NextRequest('https://app.invalid/auth/callback?code=synthetic'));
     expect(response.headers.get('location')).toBe('https://app.invalid/login?error=oauth');
+    expect(response.cookies.get(OAUTH_NEXT_COOKIE)?.maxAge).toBe(0);
     expect(mocks.assurance).not.toHaveBeenCalled();
   });
 });
