@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/lib/game-outdoor.ts
  * @description Shared outdoor rules, world coordinates and authoritative state reducer.
- * @version 1.1.0
- * @updated 2027-01-01
+ * @version 1.2.0
+ * @updated 2027-01-02
  */
 import { COMPOUND } from '@/components/game/temple-scene/layout-data';
 
@@ -36,7 +36,9 @@ export interface OutdoorPlayer {
   holding: boolean; basket: number; biteAt: number; progress: number;
   lastAction: number; windowAt: number; requests: number; duckUntil: number; releaseUntil: number;
 }
-export interface OutdoorRound { start: number; end: number; number: number; previous: { winner: number; at: number } | null }
+/** `score`: rounds won by blue and red in this kéo co match, the round that just ended included. */
+export interface OutdoorResult { winner: number; at: number; score?: [number, number] }
+export interface OutdoorRound { start: number; end: number; number: number; previous: OutdoorResult | null }
 export interface OutdoorState {
   schema: 1; tickAt: number; swing: { energy: number; drive: number };
   rounds: Record<'tug' | 'stick' | 'swing', OutdoorRound>;
@@ -57,6 +59,11 @@ export class OutdoorError extends Error {
 /** A swing gains and loses height over several passes, like a real one. */
 const SWING_BUILD_MS = 5000;
 export const swingEnergyAfter = ({ energy, drive }: OutdoorState['swing'], ms: number) => drive + (energy - drive) * Math.exp(-Math.max(0, ms) / SWING_BUILD_MS);
+/** Kéo co is best of three; đẩy gậy is decided in one round, which has no score. */
+export const MATCH_WINS = 2;
+export const matchDecided = ({ score }: OutdoorResult) => !score || Math.max(...score) >= MATCH_WINS;
+/** Rounds each side brings into the round being played. */
+export const matchScore = ({ previous }: OutdoorRound): [number, number] => (previous?.score && !matchDecided(previous) ? previous.score : [0, 0]);
 const duration = (id: string, random: () => number) => id === 'swing' ? 60_000 : 20_000 + Math.floor(random() * 20_001);
 export function createOutdoorState(now: number, random = Math.random): OutdoorState {
   const round = (id: string): OutdoorRound => ({ start: now, end: now + duration(id, random), number: 1, previous: null });
@@ -79,9 +86,15 @@ export function advanceOutdoor(state: OutdoorState, now: number, random = Math.r
   for (const id of ['tug', 'stick', 'swing'] as const) {
     const r = state.rounds[id];
     if (now >= r.end) {
-      r.previous = { winner: Math.floor(random() * 2), at: now };
+      const result: OutdoorResult = { winner: Math.floor(random() * 2), at: now };
+      if (id === 'tug') {
+        const [blue, red] = matchScore(r);
+        result.score = result.winner ? [blue, red + 1] : [blue + 1, red];
+      }
+      r.previous = result;
       r.start = now; r.end = now + duration(id, random); r.number++;
-      for (const p of Object.values(state.players)) if (id !== 'swing' && p.station === id) { p.station = null; p.holding = false; }
+      if (id === 'swing' || !matchDecided(result)) continue; // the same teams go on
+      for (const p of Object.values(state.players)) if (p.station === id) { p.station = null; p.holding = false; }
     }
   }
   const cycle = Math.floor(now / 24000), phase = now % 24000;

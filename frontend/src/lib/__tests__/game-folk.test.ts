@@ -2,17 +2,18 @@
  * @project AncestorTree
  * @file src/lib/__tests__/game-folk.test.ts
  * @description Rhythm, staging and framing of kéo co, đẩy gậy and đánh đu: shared by every screen, never
- *              hinting at the random result before it is announced, always matching it afterwards.
- * @version 1.0.1
+ *              hinting at the result before it is announced, always matching it afterwards.
+ * @version 1.1.0
  * @updated 2027-01-02
  */
 import { describe, expect, it } from 'vitest';
 import { advanceOutdoor, applyOutdoor, createOutdoorState, outdoorSnapshot, swingEnergyAfter, STATIONS, type OutdoorSnapshot } from '../game-outdoor';
 import {
-  BEAT_MS, DRAG_MS, PARTY_MS, READY_MS, SWING_RADIAN_MS, beatPhase, contestEffort, contestStage, createContestView, heaveAt,
+  BEAT_MS, DRAG_MS, PARTY_MS, READY_MS, STEP_MS, SWING_RADIAN_MS, beatPhase, contestEffort, contestStage, createContestView, folkCues, heaveAt,
   rhythmUntil, strainAt, swingCueIn, teamOf, watchContest, type ContestId,
 } from '@/components/game/temple-scene/outdoor/folk-rhythm';
 import { SWING_SPAN, contestOffset, stationPose, swingAngle } from '@/components/game/temple-scene/outdoor/geometry';
+import { localEffort, localOutcome, type OutdoorRuntime } from '@/components/game/temple-scene/outdoor/use-outdoor';
 import { gameViewOffset } from '@/components/game/temple-scene/camera-follow';
 import { EFFORT, swingDip } from '@/components/game/character/folk-clock';
 
@@ -65,6 +66,26 @@ describe('nhịp hò', () => {
   });
 });
 
+describe('trống và tiếng hò', () => {
+  const beat = (stage: Parameters<typeof folkCues>[0], strain = 0) => Array.from({ length: 8 }, (_, step) => folkCues(stage, step, strain));
+  it('calls "hò" on the beat and lands the drum with "dô!", when the weight goes in', () => {
+    const play = beat('play');
+    expect(play.findIndex(cues => cues.includes('ho')) * STEP_MS).toBe(0);
+    const go = play.findIndex(cues => cues.includes('do'));
+    expect(play[go]).toContain('drum');
+    expect(heaveAt(go * STEP_MS / BEAT_MS)).toBeGreaterThan(0.7);
+  });
+  it('rolls while both sides lock up, without losing the call', () => {
+    const tense = beat('play', 1);
+    expect(tense.filter(cues => cues.includes('roll')).length).toBeGreaterThan(4);
+    expect(tense.flat()).toEqual(expect.arrayContaining(['ho', 'do']));
+  });
+  it('keeps the shouting to the contest and goes quiet before the next round', () => {
+    for (const stage of ['drag', 'party', 'ready'] as const) expect(beat(stage).flat()).not.toContain('do');
+    expect(beat('ready').flat()).toEqual([]);
+  });
+});
+
 describe('phân thắng thua', () => {
   it('looks the same before the announcement whoever wins', () => {
     const blue = finished(0), red = finished(1);
@@ -101,6 +122,17 @@ describe('phân thắng thua', () => {
     const { after, end } = finished(1), view = createContestView();
     watchContest(view, 'tug', after, end + 9000, false, 0.016);
     expect(contestStage(after.rounds.tug, end + 9000, view)).toBe('play');
+  });
+  it('lets a seated player celebrate between two rounds of a match, but not someone who sat down after it', () => {
+    const { state, after, end } = finished(0); // "me" is in the blue team, one round is not a match yet
+    const seen = (snapshot: OutdoorSnapshot): OutdoorRuntime => ({ snapshot, receivedAt: 0, holding: true, mode: 'shared',
+      contest: { tug: { ...createContestView(), seenAt: end }, stick: createContestView() }, finale: null, rhythmUntil: 0 });
+    expect(after.self?.station).toBe('tug');
+    expect(localOutcome(seen(after), end + DRAG_MS + 10)).toMatchObject({ stage: 'party', won: true, result: { score: [1, 0] } });
+    expect(localEffort(seen(after), end + DRAG_MS + 10, false)).toBe(EFFORT.cheer);
+    expect(localOutcome(seen(after), end + READY_MS + 10)).toBeNull();
+    applyOutdoor(state, 'late', 'Muộn', { type: 'join', station: 'tug' }, end + 500, () => 0);
+    expect(localOutcome(seen(outdoorSnapshot(state, 'late', end + 600)), end + DRAG_MS + 10)).toBeNull();
   });
   it('splits the seats into the same teams as the rules', () => {
     expect([0, 2, 3, 5].map(slot => teamOf('tug', slot))).toEqual([0, 0, 1, 1]);

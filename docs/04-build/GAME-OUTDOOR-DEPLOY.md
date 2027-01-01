@@ -2,7 +2,7 @@
 project: AncestorTree
 path: docs/04-build/GAME-OUTDOOR-DEPLOY.md
 type: deployment-guide
-version: 1.2.0
+version: 1.3.0
 updated: 2027-01-02
 owner: "@pm"
 status: review
@@ -20,15 +20,16 @@ Cổng mặc định là **4000**: `http://localhost:4000/game`. Preview qua Tai
 - **Chơi chung**: dùng tài khoản đăng nhập hiện có và backend Supabase. Chọn **Đăng nhập** quay lại `/game` sau khi đăng nhập. Khách vẫn có thể đứng xem.
 - Backend chưa được cấu hình hoặc chưa áp migration: giao diện báo chưa kết nối được, vẫn cho chủ động chọn thử với NPC. Không tự chuyển phiên chơi chung thành phiên riêng.
 
-Nhãn trò chơi chỉ hiện trong 8 m quanh nhân vật, bị che bởi vật thể 3D; bong bóng kết quả có phạm vi 12 m và cũng bị che. Bảng tùy chọn chỉ hiện khi tới hoạt động tương ứng. Nút tròn **Xem** đổi thành hành động của nơi đang đứng (Câu cá, Bắt vịt, Kéo co…); trong gian thờ chỉ có Thắp hương/Vái/Quỳ lạy. Mobile thu gọn ba nút đầu trang thành icon. Không tự hiện bảng hướng dẫn hành lễ; nội dung ý nghĩa mở bằng nút nhỏ cạnh cụm hành lễ hoặc phím E. Camera ở trong gian thờ được giới hạn trong tường và dưới xà; cột và người đứng chắn thì mờ đi.
+Nhãn trò chơi chỉ hiện trong 8 m quanh nhân vật, bị che bởi vật thể 3D; bong bóng kết quả có phạm vi 12 m và cũng bị che. Bảng tùy chọn chỉ hiện khi tới hoạt động tương ứng. Nút tròn **Xem** đổi thành hành động của nơi đang đứng (Câu cá, Bắt vịt, Kéo co…); trong gian thờ chỉ có Thắp hương/Vái/Quỳ lạy. Mobile thu gọn bốn nút đầu trang thành icon. Không tự hiện bảng hướng dẫn hành lễ; nội dung ý nghĩa mở bằng nút nhỏ cạnh cụm hành lễ hoặc phím E. Camera ở trong gian thờ được giới hạn trong tường và dưới xà; cột và người đứng chắn thì mờ đi.
 
 ## Cách chơi
 
 | Hoạt động | Thao tác |
 | --- | --- |
-| Kéo co | Đến gần, chọn tham gia; tự xếp đội ít người thật hơn; giữ nút ra sức, thả nút tạm dừng động tác. Vòng tròn khép vào nút báo nhịp "dô!" |
+| Kéo co | Đến gần, chọn tham gia; tự xếp đội ít người thật hơn; giữ nút ra sức, thả nút tạm dừng động tác. Vòng tròn khép vào nút báo nhịp "dô!". Ba keo thắng hai, giữ chỗ đến hết ván |
 | Đẩy gậy | Vào thay NPC; giữ nút để thực hiện động tác, cùng nhịp "dô!" như kéo co |
-| Đối kháng | Ván 20–40 giây, kết quả ngẫu nhiên chung cho mọi người, không tính điểm, bấm đúng nhịp không làm dễ thắng hơn; hết ván chọn tham gia lại |
+| Đối kháng | Mỗi keo kéo co hoặc ván đẩy gậy 20–40 giây, kết quả chung cho mọi người; hết ván chọn tham gia lại. Nội bộ: kết quả ngẫu nhiên, bấm đúng nhịp không làm dễ thắng hơn; không đưa điều này vào giao diện |
+| Âm thanh | Trống và tiếng hò ở sân kéo co, đẩy gậy; nút loa ở hàng nút trên cùng để tắt |
 | Đu đôi | Giữ nút nhún lấy đà; thả thì đà giảm dần. Đủ 60 giây từ lúc nhận chỗ thì rời lượt, muốn tiếp phải bấm lại nút Đánh đu đôi |
 | Hành lễ | Trong gian thờ: Thắp hương (phím 1), Vái (2), Quỳ lạy (3), ý nghĩa (E). Nhân vật tự tới chiếu và quay về ban thờ; di chuyển để dừng |
 | Bơi | Đi xuống bậc đá hoặc qua bờ cỏ vào ao; WASD/joystick để bơi và lên bờ |
@@ -59,7 +60,7 @@ Các giá trị sau là mặc định triển khai, **không phải quyết đ�
 
 - Đẩy gậy 1 đấu 1; 5 vịt. Theo yêu cầu mới: một cụ già câu cá, một NPC bơi ếch đuổi vịt, một nữ trung niên phóng sinh; người chơi câu ở vị trí riêng trên máy.
 - Đu: 60 giây tính theo từng người; người còn lại có thể tiếp tục lượt của mình. Đà đu chịu tác động của cả hai người/NPC.
-- Hết ván đối kháng giải phóng chỗ; người thật chọn chơi lại, NPC lấp chỗ.
+- Hết ván đối kháng giải phóng chỗ (kéo co: khi một đội đủ hai keo); người thật chọn chơi lại, NPC lấp chỗ.
 - Khi hai đội ngang số người thật, xếp đội xanh trước; không xếp hàng khi đầy.
 - Câu cá: 12 loài, 4 cấp. Cá cắn sau 3–8 giây, có 1,6–2,6 giây để giật cần, giữ kéo tổng cộng 3,5–7 giây tùy loài; căng dây quá mức thì đứt, để chùng 6 giây thì cá thoát. Chỉnh trong `game-local-fishing.ts`.
 - Giỏ cục bộ tối đa 20 cá, mất khi tải lại/đóng game. Sổ cá lưu trong `localStorage` của trình duyệt. Phiên chơi chung được thu hồi sau 30 phút không hoạt động.
@@ -68,7 +69,7 @@ Các giá trị sau là mặc định triển khai, **không phải quyết đ�
 
 ## Các bước deploy bằng dashboard
 
-1. **Đưa bản mới lên GitHub.** Bản 2027-01-02 nằm trên nhánh `sync/upstream`. Vercel Production lấy từ `main`, nên cần đưa nhánh này vào `main` khi muốn lên Production. Bản này không thêm migration hay biến môi trường. Các file cấu hình riêng và cache Supabase đang có thay đổi không thuộc phạm vi bản này.
+1. **Đưa bản mới lên GitHub.** Vercel Production lấy từ `main`: push `main` là tự deploy. Bản 2027-01-02 (commit `37ee3d8`) đã vào `main` và lên Production. Bản này không thêm migration hay biến môi trường. Các file cấu hình riêng và cache Supabase đang có thay đổi không thuộc phạm vi bản này.
 2. **Chuẩn bị Supabase đang dùng cho ứng dụng.** Với project có dữ liệu, đối chiếu migration đã có. Mở SQL Editor, chạy nội dung migration `frontend/supabase/migrations/20261209000025_game_outdoor.sql` nếu chưa áp dụng. Project mới cần schema nền từ các migration trước; migration 25 riêng lẻ không tạo Auth profiles và toàn bộ ứng dụng. Không reset database đang dùng.
 3. **Import repository vào Vercel.** Chọn nhánh chứa bản mới, Framework `Next.js`, Root Directory `frontend`. Giữ Install Command `pnpm install --frozen-lockfile`, Build Command `pnpm build`, Output `.next`. Chọn Node 22.x (Next.js yêu cầu tối thiểu 20.9).
 4. **Thêm biến trong Vercel → Settings → Environment Variables**, cho cả Preview/Production cần dùng:
@@ -85,7 +86,7 @@ Các giá trị sau là mặc định triển khai, **không phải quyết đ�
 7. **Kiểm tra trước khi đưa lên production:** mở `/game` trên máy tính/mobile; mở `/api/game/outdoor` phải trả HTTP 200 với `available: true`; đăng nhập hai tài khoản ở hai trình duyệt và cùng tham gia một ván. Kiểm tra giữ/thả, kết quả chung, rời/chơi lại; thử câu cá cục bộ và hành lễ. Nếu API trả 503, kiểm tra đúng project, service role key và hai RPC migration 25 trước khi publish.
 8. **Đưa bản đã kiểm tra lên production** bằng nhánh production đã chọn hoặc chức năng promote deployment của Vercel, rồi lặp lại bước kiểm tra trên domain thật.
 
-Lượt 2027-01-02 chỉ push `sync/upstream`, không đụng `main`.
+Lượt 2027-01-02 push `sync/upstream` trước, sau đó đưa vào `main` theo yêu cầu người dùng; Vercel đã deploy xong.
 
 ## Chuẩn bị Supabase
 

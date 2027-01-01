@@ -7,8 +7,8 @@
  *              blended over the procedural animation after it ran this frame, and (3) a brief
  *              incense smoke puff at the bát hương when the sticks are planted (one shared
  *              THREE.Points pool for all worshippers).
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.0.1
+ * @updated 2027-01-02
  */
 'use client';
 
@@ -21,7 +21,7 @@ import { TEMPLE_INNER } from '../layout-data';
 export interface ChibiHands {
   root: THREE.Object3D;
   armL: { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D };
-  armR: { root: THREE.Object3D; mid: THREE.Object3D };
+  armR: { root: THREE.Object3D; mid: THREE.Object3D; end: THREE.Object3D };
 }
 
 const firstGroups = (o: THREE.Object3D) => o.children.filter((c) => !(c instanceof THREE.Mesh) && !(c instanceof THREE.Sprite));
@@ -45,7 +45,7 @@ export function findChibiHands(holder: THREE.Object3D): ChibiHands | null {
   const l = limb(sg[1]);
   const r = limb(sg[2]);
   if (!l || !r) return null;
-  return { root, armL: l, armR: { root: r.root, mid: r.mid } };
+  return { root, armL: l, armR: r };
 }
 
 /** Hands-clasped pose (same angles as the vái pose of the procedural animation). */

@@ -2,18 +2,20 @@
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/folk-scene.tsx
  * @description Kéo co, đẩy gậy and đánh đu props: rope with its red cloth, bamboo pole, win lines, ring,
- *              swing frame, the "Hò… dô!" call, dust underfoot and the winner bubble.
- * @version 1.0.0
- * @updated 2027-01-01
+ *              swing frame, the "Hò… dô!" call, dust underfoot, the cầm trịch and the winner bubble.
+ * @version 1.1.0
+ * @updated 2027-01-02
  */
 'use client';
 import { useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { STATIONS } from '@/lib/game-outdoor';
+import { STATIONS, matchDecided, type OutdoorResult } from '@/lib/game-outdoor';
 import { GRIP, folkClock } from '../../character/folk-clock';
 import { Block } from '../primitives';
 import type { LocalPlayerState } from '../player-state';
+import { ContestLeader } from './contest-leader';
+import { useFolkSound } from './folk-sound';
 import { BEAT_MS, DRAG_MS, beatPhase, contestStage, heaveAt, strainAt, swingPhase, watchContest, type ContestId } from './folk-rhythm';
 import { STICK_RING, SWING_LENGTH, SWING_SPAN, SWING_TOP, TUG_LINE, contestOffset, swingAngle } from './geometry';
 import { NearbyLabel } from './nearby-label';
@@ -100,7 +102,7 @@ function Call({ id, runtime, player }: SceneProps & { id: ContestId }) {
 
 function Contest({ id, runtime, player }: SceneProps & { id: ContestId }) {
   const ref = useRef<THREE.Group>(null), cloth = useRef<THREE.Group>(null), call = useRef<THREE.Group>(null);
-  const [winner, setWinner] = useState<number | null>(null);
+  const [news, setNews] = useState<OutdoorResult | null>(null);
   const s = STATIONS[id];
   useFrame(() => {
     const r = runtime.current, now = outdoorNow(r) || Date.now(), view = r.contest[id];
@@ -113,8 +115,8 @@ function Contest({ id, runtime, player }: SceneProps & { id: ContestId }) {
     // Announced once the rope is over the line, so picture and words agree. Players read their own result
     // on the bar and get the bubble when they step back: close up, the two would cover each other.
     const previous = r.snapshot?.rounds[id].previous, since = now - view.seenAt;
-    const next = previous && since > DRAG_MS && since < 6500 && (r.finale ?? r.snapshot?.self)?.station !== id ? previous.winner : null;
-    if (winner !== next) setWinner(next);
+    const next = previous && since > DRAG_MS && since < 6500 && (r.finale ?? r.snapshot?.self)?.station !== id ? previous : null;
+    if (news?.at !== next?.at) setNews(next);
   });
   return <group>
     <group ref={ref} position={[s.x, GRIP[id === 'tug' ? 'rope' : 'pole'], s.z]}>
@@ -129,14 +131,16 @@ function Contest({ id, runtime, player }: SceneProps & { id: ContestId }) {
         <Pole flat length={0.14} radius={0.044} color="#d3322a" />
       </>}
     </group>
-    {winner === null ? <group ref={call} position={[s.x, 0, s.z]}><Call id={id} runtime={runtime} player={player} /></group>
+    {!news ? <group ref={call} position={[s.x, 0, s.z]}><Call id={id} runtime={runtime} player={player} /></group>
       : <NearbyLabel player={player} x={s.x} z={s.z} position={[s.x, 2.9, s.z]} range={12} fixedSize>
         <div role="status" className="w-52 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-2 text-center text-sm text-amber-950 shadow-lg">
-          <strong style={{ color: TEAM_COLORS[winner] }}>{id === 'tug' ? 'Đội' : 'Bên'} {winner === 0 ? 'xanh' : 'đỏ'} thắng!</strong>
-          <p>Chúc mừng! Cảm ơn cả hai bên đã cùng vui chơi.</p>
+          <strong style={{ color: TEAM_COLORS[news.winner] }}>{id === 'tug' ? 'Đội' : 'Bên'} {news.winner === 0 ? 'xanh' : 'đỏ'} thắng{matchDecided(news) ? '' : ' keo này'}!</strong>
+          {news.score && <p className="font-semibold">Xanh {news.score[0]} – {news.score[1]} Đỏ</p>}
+          {matchDecided(news) && <p>Chúc mừng! Cảm ơn cả hai bên đã cùng vui chơi.</p>}
         </div>
       </NearbyLabel>}
     <Dust id={id} runtime={runtime} player={player} />
+    <ContestLeader id={id} runtime={runtime} />
   </group>;
 }
 
@@ -167,6 +171,7 @@ function Ring({ inner, outer, color, y }: { inner: number; outer: number; color:
 
 export function FolkGames({ runtime, player }: SceneProps) {
   useFolkClock(runtime);
+  useFolkSound(runtime, player);
   const { tug, stick } = STATIONS;
   return <>
     <Swing runtime={runtime} />

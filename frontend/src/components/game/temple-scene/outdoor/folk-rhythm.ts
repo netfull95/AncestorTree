@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/folk-rhythm.ts
  * @description Rhythm and staging of kéo co, đẩy gậy and đánh đu, derived from the shared clock so every
- *              screen hears the same "Hò… dô!". Only how it looks: results stay random (game-outdoor.ts).
- * @version 1.0.1
+ *              screen hears the same "Hò… dô!". Only how it looks and sounds: who wins is decided in game-outdoor.ts.
+ * @version 1.1.0
  * @updated 2027-01-02
  */
 import { STATIONS, type OutdoorRound, type OutdoorSnapshot, type StationId } from '@/lib/game-outdoor';
@@ -15,6 +15,8 @@ export type ContestStage = 'drag' | 'party' | 'ready' | 'play';
 
 /** "Hò…" fills the first half of a beat, "dô!" lands in the middle. */
 export const BEAT_MS = 1600;
+/** Drum and voices move in eighths of a beat. */
+export const STEP_MS = BEAT_MS / 8;
 export const DRAG_MS = 900;
 export const PARTY_MS = 3600;
 export const READY_MS = 4800;
@@ -80,6 +82,17 @@ export function contestStage(round: OutdoorRound | undefined, now: number, view?
   if (!round?.previous) return 'play';
   const t = now - (view?.seenAt ?? round.start);
   return t < DRAG_MS ? 'drag' : t < PARTY_MS ? 'party' : t < READY_MS ? 'ready' : 'play';
+}
+
+export type FolkCue = 'tap' | 'roll' | 'drum' | 'ho' | 'do' | 'cheer';
+const ROLL: FolkCue[] = ['roll'], TAP: FolkCue[] = ['tap'], CALL: FolkCue[] = ['tap', 'ho'], GO: FolkCue[] = ['drum', 'do'], QUIET: FolkCue[] = [];
+const PARTY: FolkCue[][] = [['drum'], TAP, ['drum'], TAP, ['drum'], ROLL, ['drum'], TAP];
+/** What is heard on this eighth of the beat (0..7): "cắc, cắc, tùng", then a roll while both sides lock up. */
+export function folkCues(stage: ContestStage, step: number, strain = 0): readonly FolkCue[] {
+  if (stage === 'ready') return QUIET;
+  if (stage === 'party') return PARTY[step];
+  if (stage === 'drag') return ROLL;
+  return step === 0 ? CALL : step === 4 ? GO : strain > 0.5 ? ROLL : step === 2 ? TAP : QUIET;
 }
 
 /** Effort of an NPC, or of a real player once the round is over. */

@@ -1,19 +1,19 @@
 /**
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/contest-hud.tsx
- * @description HUD of kéo co, đẩy gậy and đánh đu: where the rope / pole is, how high the swing flies and
- *              a ring closing on the round button at the next "dô!". Painted straight into the DOM every
- *              frame. Words never suggest that good timing wins: results are random.
- * @version 1.0.1
+ * @description HUD of kéo co, đẩy gậy and đánh đu: where the rope / pole is, rounds won, how high the
+ *              swing flies and a ring closing on the round button at the next "dô!". Painted straight
+ *              into the DOM every frame. Words say who won, never why: not skill, not chance either.
+ * @version 1.1.0
  * @updated 2027-01-02
  */
 'use client';
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { cn } from '@/lib/utils';
-import type { StationId } from '@/lib/game-outdoor';
-import { BEAT_MS, SWING_RADIAN_MS, beatPhase, contestStage, strainAt, swingCueIn, teamOf, type ContestId } from './folk-rhythm';
+import { MATCH_WINS, matchDecided, matchScore, type OutdoorRound, type StationId } from '@/lib/game-outdoor';
+import { BEAT_MS, SWING_RADIAN_MS, beatPhase, contestStage, strainAt, swingCueIn, teamOf, type ContestId, type ContestStage } from './folk-rhythm';
 import { contestOffset, swingAngle, swingEnergy } from './geometry';
-import { localSeat, outdoorNow, type OutdoorRuntime } from './use-outdoor';
+import { localOutcome, localSeat, outdoorNow, type OutdoorRuntime } from './use-outdoor';
 
 export type FolkStation = Exclude<StationId, 'fish'>;
 type Runtime = RefObject<OutdoorRuntime>;
@@ -66,17 +66,33 @@ export function ContestHud({ station, runtime }: { station: FolkStation; runtime
   return station === 'swing' ? <SwingHud runtime={runtime} /> : <TeamBar id={station} runtime={runtime} />;
 }
 
+/** Rounds won by blue and red. The new one counts once the rope has settled it. */
+function roundsWon(round: OutdoorRound, stage: ContestStage) {
+  const { previous } = round;
+  if (!previous?.score || stage === 'play' || stage === 'ready') return matchScore(round);
+  return previous.score.map((won, team) => won - (stage === 'drag' && team === previous.winner ? 1 : 0));
+}
+const pips = (won: number) => '●'.repeat(won) + '○'.repeat(Math.max(0, MATCH_WINS - won));
+function verdictOf(id: ContestId, outcome: NonNullable<ReturnType<typeof localOutcome>>) {
+  const { won, result } = outcome;
+  if (!result.score) return won ? 'Bạn thắng!' : 'Thua thì cười!';
+  const score = `${result.score[result.winner]}–${result.score[1 - result.winner]}`;
+  if (!matchDecided(result)) return won ? 'Thắng keo này rồi!' : 'Thua keo này, bày keo khác!';
+  return won ? `Đội bạn thắng ${score}!` : `Đội kia thắng ${score}. Thua thì cười!`;
+}
+
 function TeamBar({ id, runtime }: { id: ContestId; runtime: Runtime }) {
   const root = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null), marker = useRef<HTMLDivElement>(null), line = useRef<HTMLParagraphElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
   const blue = useRef<HTMLSpanElement>(null), red = useRef<HTMLSpanElement>(null);
+  const blueWon = useRef<HTMLSpanElement>(null), redWon = useRef<HTMLSpanElement>(null);
   useFrames(() => {
     const r = runtime.current, now = outdoorNow(r), view = r.contest[id], round = r.snapshot?.rounds[id];
     const seat = localSeat(r, now, false), playing = seat?.station === id;
-    const verdict = r.finale?.station === id ? `${r.finale.won ? 'Bạn thắng!' : 'Thua thì cười!'} Kết quả là ngẫu nhiên` : '';
+    const outcome = playing ? localOutcome(r, now) : null, verdict = outcome ? verdictOf(id, outcome) : '';
     write(result.current, verdict);
     if (root.current) root.current.style.visibility = playing ? 'visible' : 'hidden';
-    if (!playing || !seat) return;
+    if (!playing || !seat || !round) return;
     const offset = contestOffset(id, now, r.snapshot, view), team = teamOf(id, seat.slot);
     const at = `${50 + Math.max(-1, Math.min(1, offset / BAR_REACH)) * 50}%`;
     if (marker.current) marker.current.style.left = at;
@@ -85,8 +101,9 @@ function TeamBar({ id, runtime }: { id: ContestId; runtime: Runtime }) {
     const mine = id === 'tug' ? 'Đội bạn' : 'Bạn';
     write(blue.current, team === 0 ? mine : 'Xanh'); write(red.current, team === 1 ? mine : 'Đỏ');
     const stage = contestStage(round, now, view);
-    write(line.current, verdict ? (stage === 'drag' ? 'Dô… ta!' : verdict)
-      : stage !== 'play' ? 'Chuẩn bị…'
+    if (id === 'tug') roundsWon(round, stage).forEach((won, t) => write((t ? redWon : blueWon).current, pips(won)));
+    write(line.current, verdict && stage !== 'ready' ? (stage === 'drag' ? 'Dô… ta!' : verdict)
+      : stage !== 'play' ? (id === 'tug' ? `Chuẩn bị keo ${matchScore(round).reduce((a, b) => a + b, 1)}…` : 'Chuẩn bị…')
         : !r.holding ? 'Nghe “Dô!” thì nhấn giữ'
           : strainAt(round, now) > 0.5 ? 'Căng quá, giữ chắc!'
             : now < r.rhythmUntil ? 'Đúng nhịp, đồng lòng!' : id === 'tug' ? 'Đang kéo…' : 'Đang đẩy…');
@@ -95,7 +112,7 @@ function TeamBar({ id, runtime }: { id: ContestId; runtime: Runtime }) {
     {/* Screen readers hear only the result, not every beat of the line below */}
     <p ref={result} role="status" className="sr-only" />
     <div ref={root} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-28 z-10 flex justify-center px-3 [@media(max-height:500px)]:top-3" style={{ visibility: 'hidden' }}>
-    <div className="w-64 rounded-2xl bg-black/60 px-3 pb-1.5 pt-2 text-white shadow-lg">
+    <div className="w-72 rounded-2xl bg-black/60 px-3 pb-1.5 pt-2 text-white shadow-lg">
       <div className="flex items-center gap-2 text-[11px] font-semibold">
         <span ref={blue} className="w-12 text-right text-sky-200" />
         <div ref={track} className="relative h-2.5 flex-1 rounded-full bg-gradient-to-r from-[#3a72b0] via-stone-200 to-[#c8493c]">
@@ -104,7 +121,11 @@ function TeamBar({ id, runtime }: { id: ContestId; runtime: Runtime }) {
         </div>
         <span ref={red} className="w-12 text-red-200" />
       </div>
-      <p ref={line} className="mt-1 text-center text-xs font-medium" />
+      <div className="mt-1 flex items-center gap-1 text-xs font-medium">
+        {id === 'tug' && <span ref={blueWon} className="w-7 text-sky-200" />}
+        <p ref={line} className="flex-1 text-center" />
+        {id === 'tug' && <span ref={redWon} className="w-7 text-right text-red-200" />}
+      </div>
     </div>
     </div>
   </>;

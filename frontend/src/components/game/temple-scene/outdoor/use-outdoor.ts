@@ -2,7 +2,7 @@
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/use-outdoor.ts
  * @description Shared server snapshots, explicit local practice and serialized commands.
- * @version 1.2.1
+ * @version 1.3.0
  * @updated 2027-01-02
  */
 'use client';
@@ -10,11 +10,11 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner';
 import { createLocalFishing, applyLocalFishing, tickLocalFishing, isLocalFishingCommand, parseFishLog, withLocalFishing, type LocalFishing, type LocalFishingCommand } from '@/lib/game-local-fishing';
 import { EFFORT } from '../../character/folk-clock';
-import { NEWS_MS, PARTY_MS, contestEffort, contestStage, createContestView, rhythmUntil, teamOf, type ContestId, type ContestView } from './folk-rhythm';
+import { NEWS_MS, PARTY_MS, contestEffort, contestStage, createContestView, rhythmUntil, teamOf, type ContestId, type ContestStage, type ContestView } from './folk-rhythm';
 import { isSwimmingAt } from './geometry';
 import { STATIONS, STATION_IDS, RELEASE_POINT, POND } from '@/lib/game-outdoor';
 import { createOutdoorSessionId } from '@/lib/game-outdoor-session';
-import { advanceOutdoor, applyOutdoor, createOutdoorState, outdoorSnapshot, swingEnergyAfter, type OutdoorCommand, type OutdoorSnapshot, type OutdoorState, type StationId } from '@/lib/game-outdoor';
+import { advanceOutdoor, applyOutdoor, createOutdoorState, outdoorSnapshot, swingEnergyAfter, type OutdoorCommand, type OutdoorResult, type OutdoorSnapshot, type OutdoorState, type StationId } from '@/lib/game-outdoor';
 import type { CharacterConfig } from '../../character-config';
 import { GAME_TOAST } from '../hud/game-toast';
 import type { LocalPlayerState } from '../player-state';
@@ -24,8 +24,8 @@ export interface OutdoorRuntime {
   fishing?: LocalFishing;
   holding: boolean; mode: 'shared' | 'practice';
   contest: Record<ContestId, ContestView>;
-  /** The round just ended: the player stays in place for the last heave and the cheering */
-  finale: { station: ContestId; slot: number; won: boolean; until: number } | null;
+  /** The match just ended: the player stays in place for the last heave and the cheering */
+  finale: { station: ContestId; slot: number; until: number } | null;
   /** Pressed on the beat: pull deeper until then */
   rhythmUntil: number;
 }
@@ -40,8 +40,17 @@ export function localSeat(r: OutdoorRuntime, now: number, walking: boolean): { s
   if (r.finale && (self?.station || walking || now >= r.finale.until)) r.finale = null;
   return self?.station ? { station: self.station, slot: self.slot } : r.finale;
 }
+/** How the round that just ended went for the local player, until the next one starts. Null for whoever joined after it. */
+export function localOutcome(r: OutdoorRuntime, now: number): { stage: ContestStage; won: boolean; result: OutdoorResult } | null {
+  const self = r.snapshot?.self, { station, slot } = r.finale ?? self ?? { station: null, slot: 0 };
+  if (station !== 'tug' && station !== 'stick') return null;
+  const round = r.snapshot?.rounds[station], result = round?.previous, stage = contestStage(round, now, r.contest[station]);
+  if (!result || stage === 'play' || (!r.finale && self && self.joinedAt >= result.at)) return null;
+  return { stage, result, won: result.winner === teamOf(station, slot) };
+}
 export function localEffort(r: OutdoorRuntime, now: number, paused: boolean): number {
-  if (r.finale) return contestEffort(contestStage(r.snapshot?.rounds[r.finale.station], now, r.contest[r.finale.station]), r.finale.won);
+  const outcome = localOutcome(r, now);
+  if (outcome) return contestEffort(outcome.stage, outcome.won);
   return !r.holding || paused ? EFFORT.rest : now < r.rhythmUntil ? EFFORT.deep : EFFORT.steady;
 }
 /** Letting go for the next "dô!" is part of the rhythm, so only a longer pause is reported. */
@@ -95,7 +104,7 @@ export function useOutdoor(enabled: boolean, config: CharacterConfig, player: Re
       } else {
         const result = next.rounds[station].previous;
         if (result && result.at > heardAt && next.now - result.at < NEWS_MS) // not when leaving halfway or coming back to the tab later
-          runtime.current.finale = { station, slot, won: result.winner === teamOf(station, slot), until: next.now + PARTY_MS };
+          runtime.current.finale = { station, slot, until: next.now + PARTY_MS };
       }
       runtime.current.holding = sentHold.current = false;
       clearTimeout(releaseTimer.current);

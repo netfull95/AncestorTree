@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/geometry.ts
  * @description Pure activity transforms and outdoor collision geometry.
- * @version 1.1.0
- * @updated 2027-01-01
+ * @version 1.2.0
+ * @updated 2027-01-02
  */
 import { POND, PLAYGROUND, STATIONS, DUCK_COUNT, duckPosition, inPond, swingEnergyAfter, type OutdoorSnapshot, type StationId } from '@/lib/game-outdoor';
 import { GRIP } from '../../character/folk-clock';
@@ -13,7 +13,15 @@ export const OUTDOOR_BENCHES = [-12, -3, 8].map(z => ({ x: POND.maxX + 2.7, z })
 export const OUTDOOR_TREES = [-13, -4, 6, 14].flatMap(z => [{ x: POND.maxX + 4, z }, { x: PLAYGROUND.minX - 3.8, z }]);
 /** Half the width of the swing frame: wide enough for the chase camera to stay inside the legs. */
 export const SWING_SPAN = 3.1;
+/** The cầm trịch and their drum, across from the road: in front of the camera of both teams, outside the ring. */
+export const LEADER_SPOT = {
+  tug: { x: STATIONS.tug.x, z: STATIONS.tug.z - 1.9 },
+  stick: { x: STATIONS.stick.x, z: STATIONS.stick.z - 3.1 },
+};
+/** Where the drum stands from the cầm trịch, under their left hand. */
+export const DRUM = { x: 0.42, y: 0.72, z: 0.34, radius: 0.27 };
 export const OUTDOOR_COLLIDERS = [
+  ...Object.values(LEADER_SPOT).map(({ x, z }) => ({ minX: x - 0.25, maxX: x + DRUM.x + DRUM.radius, minZ: z - 0.25, maxZ: z + DRUM.z + DRUM.radius })),
   ...OUTDOOR_BENCHES.map(b => ({ minX: b.x - 0.4, maxX: b.x + 0.4, minZ: b.z - 1, maxZ: b.z + 1 })),
   ...OUTDOOR_TREES.map(b => ({ minX: b.x - 0.25, maxX: b.x + 0.25, minZ: b.z - 0.25, maxZ: b.z + 0.25 })),
   ...[-SWING_SPAN, SWING_SPAN].map(dx => ({ minX: STATIONS.swing.x + dx - 0.2, maxX: STATIONS.swing.x + dx + 0.2, minZ: STATIONS.swing.z - 1.1, maxZ: STATIONS.swing.z + 1.1 })),

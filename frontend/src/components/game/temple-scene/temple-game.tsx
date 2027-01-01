@@ -9,7 +9,7 @@
  *              Space / 1 / 2 / 3 / 4 = nhảy / vẫy tay / chào / ngồi / vái; inside the worship hall
  *              1 / 2 / 3 = thắp hương / vái / quỳ lạy (Space ignored), E = the meaning of the ritual.
  *              Dragging looks around; on release the camera returns behind the character.
- * @version 1.5.1
+ * @version 1.6.0
  * @updated 2027-01-02
  */
 'use client';
@@ -17,7 +17,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Hand, Loader2, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Hand, Loader2, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -57,6 +57,7 @@ import { SPAWN } from './layout-data';
 import { onGameEvent } from './game-events';
 import { useOutdoor } from './outdoor/use-outdoor';
 import { OutdoorHud } from './outdoor/outdoor-hud';
+import { setMuted, unlockSound, useMuted } from './outdoor/folk-sound';
 
 const TempleCanvas = dynamic(() => import('./temple-canvas').then((m) => m.TempleCanvas), {
   ssr: false,
@@ -105,6 +106,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinchDistance = useRef<number | null>(null);
   const coarse = useCoarsePointer();
+  const muted = useMuted();
   const paused = phase !== 'play' || activeId !== null || ritual !== null;
   // In the hall E / the info button always has something to say: this altar, otherwise the ritual itself.
   const altarNear = nearId === 'altar-left' || nearId === 'altar-right';
@@ -137,6 +139,10 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     setRite(NO_RITUAL);
   }), []);
   useEffect(() => onGameEvent('player-ritual', setRite), []);
+  useEffect(() => {
+    window.addEventListener('click', unlockSound, true);
+    return () => window.removeEventListener('click', unlockSound, true);
+  }, []);
 
   // Keyboard: WASD / arrows to move, E (on key up) to interact, zone-dependent action keys, P photo.
   useEffect(() => {
@@ -302,6 +308,15 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
             >
               <Camera className="h-4 w-4" aria-hidden="true" />
               <span className={coarse ? 'sr-only' : undefined}>Chụp ảnh</span>
+            </Button>
+            <Button size="sm" variant="secondary" className={`bg-white/85 shadow ${coarse ? 'h-11 w-11 p-0' : ''}`} aria-pressed={!muted}
+              onClick={(e) => {
+                setMuted(!muted);
+                e.currentTarget.blur();
+              }}
+            >
+              {muted ? <VolumeX className="h-4 w-4" aria-hidden="true" /> : <Volume2 className="h-4 w-4" aria-hidden="true" />}
+              <span className={coarse ? 'sr-only' : undefined}>Âm thanh</span>
             </Button>
           </div>
 

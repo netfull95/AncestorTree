@@ -2,7 +2,7 @@
 project: AncestorTree
 path: docs/05-test/GAME-OUTDOOR-TEST-REPORT.md
 type: test-report
-version: 1.2.0
+version: 1.3.0
 updated: 2027-01-02
 owner: "@pm"
 status: review
@@ -75,6 +75,25 @@ Chromium headless, API giả lập, không đụng Supabase thật.
 - Ngoài trời, zoom 20–40 m có thể xuyên tường mỏng (có từ trước).
 - Thông báo nổi có thể che ba nút đầu trang.
 - Bắt đầu hành lễ bằng bàn phím thì mất focus khỏi nút vừa bấm.
+
+## Lượt 2027-01-02 (2): cầm trịch, ba keo thắng hai, âm thanh
+
+Chromium headless, phòng chung chạy bằng reducer thật ngay trong bài test, không đụng Supabase thật. Kiểm tra trên bản local, trước khi đưa vào `main`.
+
+| Kiểm tra | Kết quả | Phạm vi |
+| --- | --- | --- |
+| `pnpm test:outdoor` | 106/106 đạt | Thêm 4 test ba keo thắng hai, 3 test nhịp trống/hò, 1 test ăn mừng giữa hai keo |
+| `pnpm exec tsc --noEmit`, ESLint phần game, `pnpm build` | Đạt | |
+| Trọn một ván kéo co 2–1 | Đạt | Giữ chỗ giữa các keo, hết ván mới rời; đúng lời và số chấm từng keo |
+| Cầm trịch | Đạt | Cả hai sân: giơ cờ, hạ cờ đánh trống, chỉ về bên thắng |
+| Trống khớp nhịp "dô!" | Lệch 3–5 ms | Đo thời điểm phát trong game |
+| Độ to theo khoảng cách, tắt/bật tiếng | Đạt | Ở cổng: 0; cách 5 m: 0,8; tắt thì không phát thêm âm nào |
+| Mức âm | Đạt | Dựng âm thanh offline: đỉnh 0,88, không vỡ tiếng |
+| Màn hình 320 px và 412 px | Đạt | Thanh thế trận không tràn chữ, bốn nút đầu trang không chồng nhau |
+
+**Chưa kiểm tra:** chưa ai nghe thử bằng tai, nhất là tiếng hò tổng hợp; loa điện thoại thật; iPhone đang gạt chế độ im lặng; nhiều người thật cùng ván.
+
+**Giới hạn đã biết:** dev server trên máy này trả 503 cho `/api/game/outdoor` (2027-01-02), Production trả 200. TODO: chưa tìm nguyên nhân. Thử kéo co trên dev server thì chọn **Thử với NPC**.
 
 ## Kiểm tra bổ sung nhãn và lỗi Next.js
 

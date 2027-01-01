@@ -3,8 +3,8 @@
  * @file src/components/game/temple-scene/outdoor/outdoor-hud.tsx
  * @description Outdoor activities on the round "Xem" button (câu cá, bắt vịt, kéo co, phóng sinh…), plus a
  *              small chip for the local fishing basket, play mode and rules.
- * @version 1.3.0
- * @updated 2027-01-01
+ * @version 1.3.1
+ * @updated 2027-01-02
  */
 'use client';
 import { useEffect, useState } from 'react';
@@ -21,8 +21,8 @@ import { outdoorNow, type OutdoorController } from './use-outdoor';
 
 const HOLD_LABEL: Record<Exclude<StationId, 'fish'>, string> = { swing: 'Giữ để nhún', tug: 'Giữ để kéo', stick: 'Giữ để đẩy' };
 const RULES: Record<StationId, string> = {
-  tug: 'Mỗi đội 3 người, vào thay NPC. Giữ nút theo tiếng “Hò… dô!” cho vui; kết quả ngẫu nhiên, không tính điểm.',
-  stick: 'Hai người, vào thay NPC. Giữ nút theo tiếng “Hò… dô!” cho vui; kết quả ngẫu nhiên, không tính điểm.',
+  tug: 'Mỗi đội 3 người, ba keo thắng hai. Vào thay NPC, giữ nút theo tiếng “Hò… dô!” để kéo cùng đồng đội.',
+  stick: 'Hai người, vào thay NPC. Giữ nút theo tiếng “Hò… dô!” để đẩy.',
   swing: 'Giữ nút để lấy đà, thả để chậm dần. Hai người thay nhau nhún khi đu qua điểm thấp nhất. Hết lượt, nhường chỗ rồi bấm lại để chơi tiếp.',
   fish: 'Phao chìm hẳn thì giật cần. Giữ nút để kéo, cá vùng thì thả tay kẻo đứt dây. Sổ cá lưu trên máy này, giỏ cá mất khi tải lại game.',
 };

@@ -2,12 +2,12 @@
  * @project AncestorTree
  * @file src/lib/__tests__/game-outdoor.test.ts
  * @description Shared rules: occupancy, clocks, leases, privacy, fishing and unique catches.
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.1.0
+ * @updated 2027-01-02
  */
 import { describe, it, expect } from 'vitest';
 import { createOutdoorSessionId } from '../game-outdoor-session';
-import { createOutdoorState, applyOutdoor, advanceOutdoor, outdoorSnapshot, duckPosition, RELEASE_POINT, LEASE_MS, SESSION_MS, POND, PLAYGROUND } from '../game-outdoor';
+import { createOutdoorState, applyOutdoor, advanceOutdoor, outdoorSnapshot, matchScore, duckPosition, RELEASE_POINT, LEASE_MS, SESSION_MS, POND, PLAYGROUND } from '../game-outdoor';
 const now = 1_000_000, rng = () => 0.5;
 const create = () => createOutdoorState(now, rng);
 const join = (s: ReturnType<typeof create>, key: string, station: 'tug' | 'stick' | 'swing' | 'fish', at = now) => applyOutdoor(s, key, key, { type: 'join', station }, at, rng);
@@ -61,6 +61,38 @@ describe('outdoor shared rules', () => {
     expect(s.rounds.stick.previous?.winner).toBe(0);
     expect(s.rounds.stick.end - s.rounds.stick.start).toBeGreaterThanOrEqual(20_000);
     expect(s.rounds.stick.end - s.rounds.stick.start).toBeLessThanOrEqual(40_000);
+  });
+  describe('kéo co, best of three', () => {
+    /** Ends one round after another, with everyone still connected. */
+    const play = (s: ReturnType<typeof create>, ...winners: number[]) => winners.map(winner => {
+      const end = s.rounds.tug.end;
+      for (const p of Object.values(s.players)) p.seen = end;
+      advanceOutdoor(s, end, () => winner * 0.9);
+      return { score: s.rounds.tug.previous?.score, next: matchScore(s.rounds.tug), seated: s.players.a?.station === 'tug' };
+    });
+    it('keeps both teams in place until one side has two rounds', () => {
+      const s = create(); join(s, 'a', 'tug');
+      expect(play(s, 0, 1, 1)).toEqual([
+        { score: [1, 0], next: [1, 0], seated: true },
+        { score: [1, 1], next: [1, 1], seated: true },
+        { score: [1, 2], next: [0, 0], seated: false },
+      ]);
+    });
+    it('ends after two rounds when the same side takes both, and starts the next match from nil', () => {
+      const s = create(); join(s, 'a', 'tug');
+      expect(play(s, 0, 0).map(r => r.seated)).toEqual([true, false]);
+      expect(play(s, 1)[0].score).toEqual([0, 1]);
+    });
+    it('reads a result saved before there were matches as a finished one', () => {
+      const s = create(); s.rounds.tug.previous = { winner: 1, at: now - 1 }; join(s, 'a', 'tug');
+      expect(matchScore(s.rounds.tug)).toEqual([0, 0]);
+      expect(play(s, 1)[0]).toEqual({ score: [0, 1], next: [0, 1], seated: true });
+    });
+    it('đẩy gậy stays a single round', () => {
+      const s = create(); join(s, 'a', 'stick'); s.players.a.seen = s.rounds.stick.end;
+      advanceOutdoor(s, s.rounds.stick.end, rng);
+      expect(s.players.a.station).toBeNull(); expect(s.rounds.stick.previous?.score).toBeUndefined();
+    });
   });
   it('reclaims disconnected seats and eventually the temporary basket', () => {
     const s = create(); join(s, 'a', 'fish'); s.players.a.basket = 3;

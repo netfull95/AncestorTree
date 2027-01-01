@@ -2,7 +2,7 @@
 project: AncestorTree
 path: docs/04-build/GAME-OUTDOOR-EXPANSION-SPEC.md
 type: feature-spec
-version: 0.4.0
+version: 0.5.0
 updated: 2027-01-02
 owner: "@pm"
 status: draft
@@ -10,7 +10,7 @@ status: draft
 
 # Mở rộng game: ao và sân chơi dân gian
 
-Đã triển khai bản thử frontend/backend theo yêu cầu người dùng: chạy local trước và chuẩn bị deploy Vercel + Supabase. Các quyết định người dùng xác nhận nằm dưới đây; thông số bổ sung của bản thử được ghi riêng trong hướng dẫn bàn giao. Bản đầu đã lên Production ngày 2026-12-10; các cập nhật 2027-01-01 và 2027-01-02 nằm trên nhánh `sync/upstream`, chưa vào `main`.
+Đã triển khai bản thử frontend/backend theo yêu cầu người dùng: chạy local trước và chuẩn bị deploy Vercel + Supabase. Các quyết định người dùng xác nhận nằm dưới đây; thông số bổ sung của bản thử được ghi riêng trong hướng dẫn bàn giao. Bản đầu đã lên Production ngày 2026-12-10; các cập nhật 2027-01-01 và 2027-01-02 lên Production ngày 2027-01-02. Phần cầm trịch, ba keo thắng hai và âm thanh được đưa vào `main` sau đó trong cùng ngày.
 
 ## Đã chốt
 
@@ -22,10 +22,13 @@ status: draft
 - Trò chơi dân gian: **kéo co, đánh đu, đẩy gậy**.
 - NPC tự chơi khi không có người dùng tham gia; người dùng có thể tham gia cùng.
 - **Nhiều người thật có thể vào cùng một ván; NPC bù chỗ còn thiếu.**
-- Kết quả thắng/thua **ngẫu nhiên**, **không tính điểm**.
+- Kết quả thắng/thua **ngẫu nhiên**, không có điểm tích lũy hay bảng xếp hạng. **Không nói cho người chơi biết kết quả là ngẫu nhiên**: họ không cần biết vì sao thắng thua (chốt 2027-01-02).
 - Với kéo co và đẩy gậy, người dùng phải **bấm giữ để thực hiện động tác**; kết quả thắng/thua vẫn ngẫu nhiên, không phụ thuộc thao tác.
 - Thả nút thì **tạm dừng động tác**, người dùng vẫn trong ván; có nút **“Dừng cuộc chơi”** để rời trò chơi.
-- Mỗi ván kéo co/đẩy gậy kéo dài **ngẫu nhiên 20–40 giây**.
+- Mỗi keo kéo co và mỗi ván đẩy gậy kéo dài **ngẫu nhiên 20–40 giây**.
+- Kéo co **ba keo thắng hai**; có **người cầm trịch phất cờ**, **tiếng trống, tiếng hò** và nút tắt tiếng (chốt 2027-01-02).
+- Thắp hương bấm được từ bất kỳ đâu trong gian thờ, nhân vật tự đi tới chiếu (chốt 2027-01-02).
+- Camera **không** đứng ngoài hiên nhìn vào khi vừa qua cửa gian thờ (chốt 2027-01-02).
 - Khi ván đang diễn ra, người dùng **vào ngay, thay một NPC và chơi phần còn lại**; không bắt đầu lại thời gian ván.
 - Kéo co có **3 người mỗi đội**, tổng **6 vị trí**, gồm người thật và NPC.
 - Khi tham gia kéo co, hệ thống **tự xếp vào đội ít người thật hơn**, thay một NPC; mỗi đội vẫn đủ 3 vị trí.
@@ -84,7 +87,7 @@ Chiều dài khuôn viên trong `layout-data.ts` hiện là khoảng **33,1 m** 
 | EX-07 | Bơi, NPC bơi/bắt vịt, bắt vịt một lần | Đã có; đã kiểm tra trình duyệt local |
 | EX-08 | Câu cá, giỏ tạm, hai nguồn cá phóng sinh | Đã có; đã kiểm tra trình duyệt local |
 | EX-09 | Kiểm tra types, lint phần thay đổi, test luật/API, build và responsive | Đạt types, lint phần thay đổi, 98 tests, build và kiểm tra trình duyệt |
-| EX-10 | Chuẩn bị Vercel/Supabase | Bản đầu đã lên Production; bản 2027-01-02 chưa vào `main` |
+| EX-10 | Chuẩn bị Vercel/Supabase | Bản đầu và bản 2027-01-02 đã lên Production |
 
 ## Việc cần xác minh trước khi công bố production
 
@@ -178,13 +181,20 @@ Chiều dài khuôn viên trong `layout-data.ts` hiện là khoảng **33,1 m** 
 - Nhịp "Hò… dô!" 1,6 giây: vòng tròn khép vào nút đúng lúc cần bấm. Bấm đúng nhịp thì động tác mạnh hơn, **không** làm tăng khả năng thắng.
 - Thanh thế trận cho thấy dây hoặc gậy đang nghiêng về bên nào. Cuối ván hai bên ghì ở giữa, rồi bên thua bị kéo qua vạch hoặc đẩy khỏi vòng, bên thắng ăn mừng.
 - Đánh đu: hai người đứng đối mặt, thay nhau nhún ở điểm thấp nhất; có thước đo độ cao. Đà lên và xuống chậm hơn trước.
-- Kết quả vẫn ngẫu nhiên, không tính điểm, không hiện đồng hồ.
+- Kết quả vẫn ngẫu nhiên, không hiện đồng hồ.
+
+**Cầm trịch, ba keo thắng hai và âm thanh** (2027-01-02)
+
+- Mỗi sân có một người cầm trịch mặc áo dài, khăn đóng: giơ cờ lúc "Hò…", hạ cờ và đánh trống lúc "dô!", chỉ cờ về bên thắng khi xong.
+- Kéo co: bên nào thắng hai keo trước thì thắng ván. Người chơi ngồi nguyên chỗ giữa các keo, hết ván mới rời. Đẩy gậy vẫn một ván một.
+- Hai chấm tròn mỗi bên trên thanh thế trận là số keo đã thắng. Người đứng xem thấy tỉ số trong bong bóng kết quả.
+- Lời báo chỉ nói ai thắng, không nói lý do và không nhắc tới may rủi.
+- Âm thanh tạo bằng Web Audio, không có file âm thanh: trống, gõ tang trống, "Hò… dô!", tiếng vỗ tay. Nghe rõ trong khoảng 4 m, hết ở 17 m, chỉ nghe sân gần hơn.
+- Bật sẵn, nút loa ở hàng nút trên cùng để tắt; lựa chọn lưu trên trình duyệt này.
+- Ván đang chạy bằng bản cũ trên server không có tỉ số: bản mới coi là ván một keo, không cần migration.
 
 **Nguồn tham khảo:** [Kéo co](https://vi.wikipedia.org/wiki/K%C3%A9o_co), [Đánh đu ngày Tết ở Nghệ An](https://etime.danviet.vn/tu-dong-bang-den-mien-nui-o-nghe-an-danh-du-la-mot-phan-hon-cot-moi-do-tet-den-xuan-ve-d1401165.html), [Tug o' War trong Mario Party](https://www.mariowiki.com/Tug_o'_War). TODO: chưa mở được văn bản luật đẩy gậy để đối chiếu.
 
 ### Chờ người dùng quyết định
 
-- Có cho camera đứng ngoài hiên nhìn qua cửa trong 1–2 m đầu không. Hiện giữ luật camera không ra khỏi gian thờ.
-- Hai ban thờ bên thờ ai; nội dung hiện là tạm.
-- Thắp hương tự đi từ bất kỳ đâu, hay chỉ khi đứng gần ban thờ.
-- Có thêm người cầm trịch phất cờ, kéo co ba keo thắng hai, tiếng trống và tiếng hò (kèm nút tắt tiếng) không.
+- Hai ban thờ bên thờ ai: người dùng báo chưa xác định (2027-01-02), nội dung hiện là tạm.
