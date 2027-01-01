@@ -3,14 +3,14 @@
  * @file src/components/game/temple-scene/ambient/worship-routes.ts
  * @description Routes and worship-spot bookkeeping for the demo worshippers: walking lanes from
  *              the east yard through a temple doorway to a free WORSHIP_SPOT (primary spots first,
- *              never two NPCs on one spot, never the spot the player stands on) and back out, plus
+ *              never two NPCs on one spot, never the altar the player is at) and back out, plus
  *              random wander points in the east yard. All lanes run through the door gaps and the
  *              open middle aisle of the hall (clear of altars, columns and walls — see segmentClear).
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
 
-import { TEMPLE, WORSHIP_SPOTS, type AltarId, type WorshipSpot } from '../layout-data';
+import { TEMPLE, WORSHIP_SPOTS, primaryWorshipSpot, type AltarId, type WorshipSpot } from '../layout-data';
 import { ambientWorld, randRange, segmentClear } from './ambient-shared';
 
 export interface RoutePoint {
@@ -43,6 +43,8 @@ function laneZ(altar: AltarId): number {
 
 /** Spots the player is standing on / close to (m). */
 const PLAYER_SPOT_RADIUS = 0.6;
+/** Around the primary spot: covers the second row, where the player would have people in front (m). */
+const PLAYER_ALTAR_RADIUS = 1.6;
 
 // ─── Spot reservations (module-level: one canvas per page) ──────────────────
 const reserved = new Map<number, string>();
@@ -56,9 +58,15 @@ export function isPlayerOnSpot(spot: WorshipSpot): boolean {
   return Math.hypot(p.x - spot.x, p.z - spot.z) < PLAYER_SPOT_RADIUS;
 }
 
+/** The altar where the player is belongs to them: worshippers go to another one. */
+export function isPlayerAtAltar(altar: AltarId): boolean {
+  const p = ambientWorld.player, spot = primaryWorshipSpot(altar);
+  return Math.hypot(p.x - spot.x, p.z - spot.z) < PLAYER_ALTAR_RADIUS;
+}
+
 function spotFree(i: number, owner: string): boolean {
   const who = reserved.get(i);
-  return (who === undefined || who === owner) && !isPlayerOnSpot(WORSHIP_SPOTS[i]);
+  return (who === undefined || who === owner) && !isPlayerAtAltar(WORSHIP_SPOTS[i].altar);
 }
 
 /** Weighted random altar order (central altar most popular). */
@@ -95,15 +103,13 @@ export function reserveSpots(owner: string, count: 1 | 2): number[] | null {
   return got;
 }
 
-/** Another free spot of the same altar (when the player took ours). */
+/** Another free spot (when the player came to our altar). */
 export function reserveAlternative(owner: string, current: number): number | null {
-  const altar = WORSHIP_SPOTS[current].altar;
-  const alt = WORSHIP_SPOTS.findIndex((s, i) => i !== current && s.altar === altar && spotFree(i, owner));
-  const anyAlt = alt >= 0 ? alt : WORSHIP_SPOTS.findIndex((_, i) => i !== current && spotFree(i, owner));
-  if (anyAlt < 0) return null;
+  const alt = WORSHIP_SPOTS.findIndex((_, i) => i !== current && spotFree(i, owner));
+  if (alt < 0) return null;
   if (reserved.get(current) === owner) reserved.delete(current);
-  reserved.set(anyAlt, owner);
-  return anyAlt;
+  reserved.set(alt, owner);
+  return alt;
 }
 
 export function releaseSpots(owner: string): void {

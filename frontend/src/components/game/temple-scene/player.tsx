@@ -1,18 +1,19 @@
 /**
  * @project AncestorTree
  * @file src/components/game/temple-scene/player.tsx
- * @description Player controller: camera-relative movement, AABB collisions, third-person
- *              follow camera (orbit yaw/pitch from ControlState) and proximity detection
+ * @description Player controller: movement relative to the view behind the character, AABB collisions,
+ *              chase camera (camera-follow.ts; drag to look around) and proximity detection
  *              for interaction points. Actions: jump (gravity, steerable in the air), timed
  *              wave / greet emotes, sit (snaps onto the nearest stone bench); photo capture.
  *              Rituals: vái / quỳ lạy are timed sequences that lock movement (moving after the
  *              first bow cancels gracefully) and show a prayer bubble. Inside the worship hall
  *              (isInsideTemple) jump / wave / sit are refused; zone changes and emote starts are
  *              emitted on the game event bus ('player-zone', 'player-emote').
- *              v1.3.0: a vái / quỳ lạy started inside the hall within SNAP_REACH of a worship spot
- *              eases the player onto that spot, facing the altar.
- * @version 1.3.0
- * @updated 2026-12-09
+ *              A ritual started inside the hall always faces the nearest altar: the player first
+ *              walks to the worship spot chosen by ritualPlace(), then the step labels go out as
+ *              'player-ritual'.
+ * @version 1.5.1
+ * @updated 2027-01-02
  */
 'use client';
 
@@ -30,30 +31,29 @@ import {
   isRitualAction,
   ritualCancelableAt,
   ritualDuration,
+  type RitualAction,
 } from '../character/character-actions';
-import { emitGameEvent } from './game-events';
+import { emitGameEvent, type GameEventMap } from './game-events';
 import { inPond, STATIONS, type StationId } from '@/lib/game-outdoor';
 import { OUTDOOR_COLLIDERS, OUTDOOR_BENCHES, stationPose, isSwimmingAt, outdoorGroundY } from './outdoor/geometry';
-import { outdoorNow, type OutdoorRuntime } from './outdoor/use-outdoor';
+import { localEffort, localSeat, outdoorNow, type OutdoorRuntime } from './outdoor/use-outdoor';
 import { ActivityProp } from './outdoor/outdoor-scene';
-import { constrainTempleCamera } from './camera-bounds';
-import { isActionAllowed, refusedActionHint } from './ritual/ritual-rules';
+import { GAME_TOAST } from './hud/game-toast';
+import { createCameraRig, followBehind, shortestAngle, steerHeading, stepCameraRig, gameViewOffset, BENCH_VIEW_OFFSET } from './camera-follow';
+import { isActionAllowed, refusedActionHint, ritualPlace, ritualStepAt, type RitualPlace } from './ritual/ritual-rules';
+import { PlantedIncense } from './ritual/planted-incense';
 import { randomPrayerLineId } from './ritual/prayer-lines';
-import { PrayerBubble, createPrayerBubbleState, showPrayer } from './ritual/prayer-bubble';
+import { PrayerBubble, createPrayerBubbleState, prayerDelay, showPrayer } from './ritual/prayer-bubble';
 import { faceFinishedGame, readMoveInput, takePendingAction, takePendingPhoto, type ControlState } from './control-state';
 import {
   BENCH_XS,
   BENCH_Z,
-  CAMERA_BLOCKERS,
   COLLIDERS,
   INTERACTION_POINTS,
   SPAWN,
   WORLD_BOUNDS,
-  WORSHIP_SPOTS,
   isInsideTemple,
-  roofUndersideY,
   type InteractionPointId,
-  type WorshipSpot,
 } from './layout-data';
 
 const WALK_SPEED = 3.2; // m/s at full input
@@ -66,8 +66,9 @@ const SIT_REACH = 1.2; // max distance (m) from the bench to sit down
 const RITUAL_COOLDOWN = 0.4; // s between two rituals (lets remotes see the 'none' in between)
 const KNEEL_RISE_LOCK = 0.8; // s of movement lock after cancelling quỳ lạy (standing up)
 const KNEEL_EYE_DROP = 0.45; // camera target drop (m) while kneeling
-const SNAP_REACH = 1.2; // max distance (m) to a worship spot for the ritual snap
 const SNAP_RATE = 9; // 1/s — eases onto the spot in ~0.3 s
+const APPROACH_PACE = 0.8; // share of WALK_SPEED when walking up to the altar for a ritual
+const ARRIVED = 0.15; // m from the worship spot
 
 // Stone bench seat (see props.tsx): slab spans x+0.0..x+1.3, centre z = BENCH_Z + 0.22;
 // collider spans z BENCH_Z..BENCH_Z+0.45, sitters face south (+Z).
@@ -103,18 +104,23 @@ function findSeat(x: number, z: number): SeatPosition | null {
   return best;
 }
 
-/** Nearest worship spot within SNAP_REACH of (x, z), or null. */
-function nearestWorshipSpot(x: number, z: number): WorshipSpot | null {
-  let best: WorshipSpot | null = null;
-  let bestD = SNAP_REACH;
-  for (const s of WORSHIP_SPOTS) {
-    const d = Math.hypot(s.x - x, s.z - z);
-    if (d <= bestD) {
-      bestD = d;
-      best = s;
-    }
-  }
-  return best;
+/** Everyone else in the scene (worshippers, remote players); only read when a ritual is requested. */
+function otherPeople(scene: THREE.Object3D, self: THREE.Object3D | null): THREE.Vector3[] {
+  const own = self?.getObjectByName('chibi-character');
+  const list: THREE.Vector3[] = [];
+  scene.traverseVisible((o) => {
+    if (o.name === 'chibi-character' && o !== own) list.push(o.getWorldPosition(new THREE.Vector3()));
+  });
+  return list;
+}
+
+interface Approach {
+  action: RitualAction;
+  place: RitualPlace;
+  /** Where to walk now: place.via, then the place itself */
+  target: { x: number; z: number };
+  /** Distance (m) to the target in the previous frame; no progress = something is in the way */
+  left: number;
 }
 
 function blocked(x: number, z: number): boolean {
@@ -125,43 +131,6 @@ function blocked(x: number, z: number): boolean {
     if (x > c.minX - r && x < c.maxX + r && z > c.minZ - r && z < c.maxZ + r) return true;
   }
   return false;
-}
-
-/**
- * Fraction (0..1) of the target→camera segment that is free of camera blockers
- * (walls / building bodies) and does not cross the temple roof from below.
- */
-function cameraClearance(from: THREE.Vector3, to: THREE.Vector3): number {
-  const steps = 16;
-  let underRoof = (() => {
-    const ry = roofUndersideY(from.x, from.z);
-    return ry !== null && from.y < ry;
-  })();
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    const x = from.x + (to.x - from.x) * t;
-    const y = from.y + (to.y - from.y) * t;
-    const z = from.z + (to.z - from.z) * t;
-    const free = Math.max(0.15, (i - 1) / steps);
-    for (const b of CAMERA_BLOCKERS) {
-      if (y < b.h && x > b.minX - 0.2 && x < b.maxX + 0.2 && z > b.minZ - 0.2 && z < b.maxZ + 0.2) return free;
-    }
-    const ry = roofUndersideY(x, z);
-    if (ry !== null) {
-      if (underRoof && y > ry - 0.25) return free; // would poke through the roof (e.g. player on the porch)
-      underRoof = y < ry;
-    } else {
-      underRoof = false;
-    }
-  }
-  return 1;
-}
-
-function shortestAngle(from: number, to: number): number {
-  let d = (to - from) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
 }
 
 interface PlayerProps {
@@ -199,9 +168,8 @@ export function Player({ config, controls, paused, onNearChange, localState, out
   const currentSeat = useRef<SeatPosition | null>(null);
   const heading = useRef(Math.PI); // model faces +Z → π faces north (−Z)
   const camTarget = useRef(new THREE.Vector3(SPAWN[0], EYE_HEIGHT, SPAWN[1]));
-  const camDesired = useRef(new THREE.Vector3());
   const scratch = useRef(new THREE.Vector3());
-  const camDist = useRef(5);
+  const camRig = useRef(createCameraRig());
   const nearRef = useRef<InteractionPointId | null>(null);
   const movingRef = useRef(false);
   const speedRef = useRef(1);
@@ -212,8 +180,14 @@ export function Player({ config, controls, paused, onNearChange, localState, out
   const prayer = useRef(createPrayerBubbleState());
   const lastPrayer = useRef<number | null>(null);
   const ritualSeq = useRef(0);
-  /** worship spot the current ritual eases onto (null = perform where standing) */
-  const snapSpot = useRef<WorshipSpot | null>(null);
+  /** ritual requested, still walking to its place */
+  const approach = useRef<Approach | null>(null);
+  /** the stick has been held since the ritual was requested: only a new push calls it off */
+  const stickHeld = useRef(false);
+  /** place the current ritual eases onto (null = perform where standing) */
+  const snapSpot = useRef<RitualPlace | null>(null);
+  const ritualEvent = useRef<GameEventMap['player-ritual']>({ step: null, canStop: false, finished: null });
+  const finished = useRef<RitualAction | null>(null);
   const getPrayer = useCallback(() => prayer.current, []);
   const headY = AGE_PROPORTIONS[normalizeCharacterConfig(config).age].height;
 
@@ -229,7 +203,9 @@ export function Player({ config, controls, paused, onNearChange, localState, out
     const runtime = outdoor.current;
     const now = outdoorNow(runtime);
     const participant = runtime.snapshot?.self;
-    const station = participant?.station;
+    const walking = !paused && (c.joyX !== 0 || c.joyY !== 0 || c.keys.size > 0);
+    const seat = localSeat(runtime, now, walking);
+    const station = seat?.station;
     if (lastStation.current && !station) {
       const exit = STATIONS[lastStation.current];
       const fishingExit = lastStation.current === 'fish';
@@ -245,6 +221,7 @@ export function Player({ config, controls, paused, onNearChange, localState, out
     const input = paused || station ? { x: 0, y: 0 } : readMoveInput(c);
     const mag = Math.hypot(input.x, input.y);
     const wantsMove = mag > 0.05;
+    if (!wantsMove) stickHeld.current = false;
     const start = (next: PlayerAction) => {
       st.action = next;
       st.time = 0;
@@ -266,29 +243,30 @@ export function Player({ config, controls, paused, onNearChange, localState, out
     let req = paused || station || isSwimmingAt(p.x, p.z) ? null : request;
     if (req && st.action !== 'sit' && !isActionAllowed(req, inTemple)) {
       const hint = refusedActionHint(req, inTemple);
-      if (hint) toast.info(hint, { id: 'game-ritual-hint' });
+      if (hint) toast.info(hint, { ...GAME_TOAST, id: 'game-ritual-hint' });
       req = null;
     }
 
     // ── ritual in progress: locked until finished; moving after the first bow cancels ──
     if (isRitualAction(st.action)) {
       const done = st.time >= ritualDuration(st.action);
-      const cancel = !done && wantsMove && st.time >= ritualCancelableAt(st.action);
+      const cancel = !done && wantsMove && !stickHeld.current && st.time >= ritualCancelableAt(st.action);
       if (done || cancel) {
         if (cancel) {
           st.lock = st.action === 'quy-lay' ? KNEEL_RISE_LOCK : 0.15;
           // fade the bubble out now
           const b = prayer.current;
           b.durationMs = Math.min(b.durationMs, performance.now() - b.shownAt + 700);
-        }
+        } else finished.current = st.action;
         start('none');
         st.cooldown = RITUAL_COOLDOWN;
       }
       req = null;
     }
-    const emote = (next: 'wave' | 'greet' | 'vai' | 'quy-lay' | 'incense', at: WorshipSpot | null = null) => {
+    const emote = (next: 'wave' | 'greet' | RitualAction, at: RitualPlace | null = null) => {
       start(next);
-      emitGameEvent('player-emote', { action: next, x: at?.x ?? p.x, z: at?.z ?? p.z, rotY: at?.rotY ?? heading.current });
+      // Nobody interrupts an offering to say hello back
+      if (next !== 'incense') emitGameEvent('player-emote', { action: next, x: at?.x ?? p.x, z: at?.z ?? p.z, rotY: at?.rotY ?? heading.current });
     };
 
     if (st.action === 'sit' && (wantsMove || req)) {
@@ -308,22 +286,43 @@ export function Player({ config, controls, paused, onNearChange, localState, out
         currentSeat.current = seat;
         heading.current = seat.rotY ?? 0; // temple benches face the gate; pond benches face water
       } else if (st.action !== 'jump') {
-        toast.info('Hãy lại gần ghế đá để ngồi', { id: 'game-sit-hint' });
+        toast.info('Hãy lại gần ghế đá để ngồi', { ...GAME_TOAST, id: 'game-sit-hint' });
       }
     } else if (req === 'jump') {
       if (st.action !== 'jump') start('jump');
     } else if (req === 'wave' || req === 'greet') {
       if (st.action !== 'jump') emote(req);
-    } else if (isRitualAction(req ?? 'none')) {
-      if (st.action !== 'jump' && st.cooldown <= 0) {
-        snapSpot.current = inTemple ? nearestWorshipSpot(p.x, p.z) : null;
-        emote(req as 'vai' | 'quy-lay' | 'incense', snapSpot.current);
+    } else if (req && isRitualAction(req)) {
+      if (st.action !== 'jump' && st.cooldown <= 0 && st.lock <= 0) {
+        finished.current = null;
+        const place: RitualPlace = inTemple ? ritualPlace(req, p.x, p.z, otherPeople(scene, group.current)) : { x: p.x, z: p.z, rotY: heading.current };
+        approach.current = { action: req, place, target: place.via ?? place, left: Infinity };
+        stickHeld.current = wantsMove;
+      }
+    }
+
+    // ── walk up to the altar, then start the ritual ──
+    const going = approach.current;
+    if (going) {
+      const left = Math.hypot(going.target.x - p.x, going.target.z - p.z);
+      if (paused || station || (wantsMove && !stickHeld.current)) approach.current = null;
+      else if (left >= ARRIVED && left < going.left) going.left = left;
+      else if (left < ARRIVED && going.target !== going.place) {
+        going.target = going.place;
+        going.left = Infinity;
+      }
+      else {
+        approach.current = null;
+        const place = left < ARRIVED ? going.place : { ...going.place, x: p.x, z: p.z };
+        snapSpot.current = place;
+        emote(going.action, place);
         ritualSeq.current += 1;
         const line = randomPrayerLineId(lastPrayer.current);
         lastPrayer.current = line;
-        showPrayer(prayer.current, line);
+        showPrayer(prayer.current, line, undefined, prayerDelay(going.action));
       }
     }
+    const walkTo = approach.current?.target;
 
     if ((st.action === 'wave' || st.action === 'greet') && (wantsMove || st.time >= EMOTE_DURATION)) start('none');
     if (st.action === 'jump') {
@@ -357,40 +356,49 @@ export function Player({ config, controls, paused, onNearChange, localState, out
       snapSpot.current = null;
     }
 
+    // ── ritual progress for the HUD; still busy while the character gets up ──
+    const ev = ritualEvent.current;
+    const step = walkTo ? 'Đến ban thờ' : isRitualAction(st.action) ? ritualStepAt(st.action, st.time) : st.cooldown > 0 || st.lock > 0 ? ev.step : null;
+    const canStop = !!walkTo || (isRitualAction(st.action) && st.time >= ritualCancelableAt(st.action));
+    if (step !== ev.step || canStop !== ev.canStop) {
+      ritualEvent.current = { step, canStop, finished: step ? null : finished.current };
+      emitGameEvent('player-ritual', ritualEvent.current);
+    }
+
     // ── movement ──
-    const isMoving = wantsMove && !seated && !locked;
+    const isMoving = (wantsMove || !!walkTo) && !seated && !locked;
+    const pace = walkTo ? APPROACH_PACE : mag;
     if (isMoving) {
-      const sy = Math.sin(c.yaw);
-      const cy = Math.cos(c.yaw);
-      // camera-relative: forward = (−sin yaw, −cos yaw), right = (cos yaw, −sin yaw)
-      const dx = cy * input.x - sy * input.y;
-      const dz = -sy * input.x - cy * input.y;
-      const step = (isSwimmingAt(p.x, p.z) ? 1.8 : WALK_SPEED) * dt;
-      const nx = p.x + dx * step;
+      const target = walkTo ? Math.atan2(walkTo.x - p.x, walkTo.z - p.z) : steerHeading(c, input);
+      const step = (isSwimmingAt(p.x, p.z) ? 1.8 : WALK_SPEED) * pace * dt;
+      const nx = p.x + Math.sin(target) * step;
       if (!blocked(nx, p.z)) p.x = nx;
-      const nz = p.z + dz * step;
+      const nz = p.z + Math.cos(target) * step;
       if (!blocked(p.x, nz)) p.z = nz;
-      const target = Math.atan2(dx, dz);
       heading.current += shortestAngle(heading.current, target) * Math.min(1, TURN_RATE * dt);
     }
-    if (station && participant) {
-      const target = stationPose(station, participant.slot, now, runtime.snapshot);
+    if (seat && station) {
+      const target = stationPose(station, seat.slot, now, runtime.snapshot, station === 'tug' || station === 'stick' ? runtime.contest[station] : undefined);
       p.set(target.x, target.y, target.z); heading.current = target.rotY;
       st.action = ({ tug: 'pull', stick: 'push', swing: 'swing', fish: 'fish' } as const)[station];
-      if (station === 'fish' && runtime.fishing?.storingUntil) st.action = 'basket-fish';
+      if (station === 'fish' && runtime.fishing?.phase === 'storing') st.action = 'basket-fish';
     } else if (isSwimmingAt(p.x, p.z)) {
       st.action = 'swim'; p.y = -0.65;
     } else if (st.action !== 'jump' && st.action !== 'sit') {
       p.y = outdoorGroundY(p.x, p.z);
     }
     if (!station && participant && participant.duckUntil > now) st.action = 'catch-duck';
-    if (!station && participant && participant.releaseUntil > now) st.action = 'release';
+    if (!station && participant && participant.releaseUntil > now) {
+      st.action = 'release';
+      // Face the pond, so the chase camera shows the fish swimming off
+      if (!isMoving) heading.current += shortestAngle(heading.current, -Math.PI / 2) * Math.min(1, TURN_RATE * dt);
+    }
     if (st.action !== action) setAction(st.action);
     if (isMoving !== movingRef.current) {
       movingRef.current = isMoving;
       setMoving(isMoving);
     }
-    const q = station ? (runtime.holding && !paused ? 1 : 0) : isMoving ? Math.max(0.5, Math.round(mag * 4) / 4) : 1;
+    const q = station ? localEffort(runtime, now, paused) : isMoving ? Math.max(0.5, Math.round(pace * 4) / 4) : 1;
     if (q !== speedRef.current) {
       speedRef.current = q;
       setSpeed(q);
@@ -414,31 +422,17 @@ export function Player({ config, controls, paused, onNearChange, localState, out
     }
 
     // ── follow camera ──
+    const viewOffset = seat && station && station !== 'fish' ? gameViewOffset(station, seat.slot) : seated ? BENCH_VIEW_OFFSET : 0;
+    followBehind(c, heading.current + viewOffset, isMoving, dt);
     const target = camTarget.current;
     // Follow jumps only partially (less bouncy); look a bit lower while seated.
     const kneeling = st.action === 'quy-lay' || (st.lock > 0 && st.action === 'none');
     const eyeY = seated ? EYE_HEIGHT - 0.25 : kneeling ? EYE_HEIGHT - KNEEL_EYE_DROP : EYE_HEIGHT + p.y * (station === 'swing' ? 1 : 0.4);
     target.lerp(scratch.current.set(p.x, eyeY, p.z), 1 - Math.exp(-12 * dt));
-    const cp = Math.cos(c.pitch);
-    const desired = camDesired.current.set(
-      target.x + Math.sin(c.yaw) * cp * c.distance,
-      target.y + Math.sin(c.pitch) * c.distance,
-      target.z + Math.cos(c.yaw) * cp * c.distance,
-    );
-    if (isInsideTemple(p.x, p.z)) constrainTempleCamera(desired);
-    const desiredDistance = Math.max(0.05, target.distanceTo(desired));
-    const wanted = desiredDistance * cameraClearance(target, desired);
-    // pull in fast, ease back out
-    camDist.current += (wanted - camDist.current) * (wanted < camDist.current ? 1 : Math.min(1, 4 * dt));
-    const k = camDist.current / desiredDistance;
-    camera.position.set(
-      target.x + (desired.x - target.x) * k,
-      target.y + (desired.y - target.y) * k,
-      target.z + (desired.z - target.z) * k,
-    );
-    // Even an open doorway must not let an indoor zoom/orbit pull the camera outside.
-    if (isInsideTemple(p.x, p.z)) constrainTempleCamera(camera.position);
-    camera.lookAt(target);
+    const { position, look } = camRig.current;
+    stepCameraRig(camRig.current, c, target, isInsideTemple(p.x, p.z), dt);
+    camera.position.set(position.x, position.y, position.z);
+    camera.lookAt(look.x, look.y, look.z);
 
     // ── photo: render this frame now and read the canvas in the same task, so no
     //    preserveDrawingBuffer is needed (the HUD is DOM, so it is never included) ──
@@ -469,10 +463,13 @@ export function Player({ config, controls, paused, onNearChange, localState, out
   });
 
   return (
-    <group ref={group} position={[SPAWN[0], 0, SPAWN[1]]} rotation={[0, Math.PI, 0]}>
-      <CharacterModel config={config} moving={moving} speed={speed} action={action} />
-      <ActivityProp action={action} runtime={outdoor} />
-      <PrayerBubble get={getPrayer} height={action === 'quy-lay' ? headY * 0.62 + 0.3 : headY + 0.3} />
-    </group>
+    <>
+      <group ref={group} position={[SPAWN[0], 0, SPAWN[1]]} rotation={[0, Math.PI, 0]}>
+        <CharacterModel config={config} moving={moving} speed={speed} action={action} />
+        <ActivityProp action={action} age={config.age} runtime={outdoor} />
+        <PrayerBubble get={getPrayer} height={action === 'quy-lay' ? headY * 0.62 + 0.3 : headY + 0.3} />
+      </group>
+      <PlantedIncense />
+    </>
   );
 }

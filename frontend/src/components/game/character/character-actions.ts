@@ -5,8 +5,8 @@
  *              sit, vái, quỳ lạy) so the player controller and the character model stay in sync.
  *              Also holds the ritual timelines (vái 3 lần, quỳ lạy 3 lần) as pure functions of
  *              the elapsed time, used by the procedural animation and the player rules.
- * @version 1.1.0
- * @updated 2026-12-09
+ * @version 1.2.0
+ * @updated 2027-01-01
  */
 
 import type { PlayerAction } from '../character-config';
@@ -38,6 +38,11 @@ export const QUY_LAY_BOWS_START = 1.3;
 export const QUY_LAY_BOW_PERIOD = 1.6;
 export const QUY_LAY_DURATION = QUY_LAY_BOWS_START + RITUAL_BOW_COUNT * QUY_LAY_BOW_PERIOD + 1.2; // 7.3 s
 
+/** thắp hương: light, raise, three bows, then offer the stick into the bát hương at PLANTED_AT. */
+export const INCENSE_LIT_AT = 1.4;
+export const INCENSE_BOWS_START = 3;
+export const INCENSE_BOW_PERIOD = 1.2;
+export const INCENSE_PLANTED_AT = 8.3;
 export const INCENSE_DURATION = 10;
 export type RitualAction = Extract<PlayerAction, 'vai' | 'quy-lay' | 'incense'>;
 
@@ -51,7 +56,7 @@ export function ritualDuration(a: RitualAction): number {
 
 /** Time (s) after which a ritual may be cancelled by moving (= end of the first bow). */
 export function ritualCancelableAt(a: RitualAction): number {
-  return a === 'incense' ? 3 : a === 'vai' ? VAI_BOWS_START + VAI_BOW_PERIOD : QUY_LAY_BOWS_START + QUY_LAY_BOW_PERIOD;
+  return a === 'incense' ? INCENSE_BOWS_START : a === 'vai' ? VAI_BOWS_START + VAI_BOW_PERIOD : QUY_LAY_BOWS_START + QUY_LAY_BOW_PERIOD;
 }
 
 /** Pose weights (0..1) of a ritual at time t. */
@@ -66,7 +71,8 @@ export interface RitualPose {
   prost: number;
 }
 
-const ss = (e0: number, e1: number, x: number) => {
+/** Smoothstep between the edges e0 and e1. */
+export const ss = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 };
@@ -78,10 +84,10 @@ export function ritualPoseAt(action: PlayerAction, t: number, out: RitualPose): 
   out.kneel = 0;
   out.prost = 0;
   if (action === 'incense') {
-    out.clasp = ss(1, 2, t) * (1 - ss(8.3, 9.7, t));
-    const u = t - 3;
-    if (u >= 0 && u < 3.6) {
-      const k = u % 1.2;
+    out.clasp = ss(0, 0.5, t) * (1 - ss(INCENSE_PLANTED_AT, INCENSE_PLANTED_AT + 1.4, t));
+    const u = t - INCENSE_BOWS_START;
+    if (u >= 0 && u < RITUAL_BOW_COUNT * INCENSE_BOW_PERIOD) {
+      const k = u % INCENSE_BOW_PERIOD;
       out.bow = ss(0, 0.5, k) * (1 - ss(0.65, 1.15, k));
     }
   } else if (action === 'vai') {

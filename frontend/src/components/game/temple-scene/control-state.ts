@@ -6,8 +6,8 @@
  *              Also carries one-shot requests (action buttons/keys, photo capture) that the
  *              player's frame loop consumes. Action keys depend on the zone: outside Space / 1-4 =
  *              nhảy / vẫy tay / chào / ngồi / vái; inside the worship hall 1 / 2 / 3 = thắp hương / vái / quỳ lạy.
- * @version 1.2.0
- * @updated 2026-12-09
+ * @version 1.3.0
+ * @updated 2027-01-01
  */
 
 import type { PlayerAction } from '../character-config';
@@ -21,9 +21,15 @@ export interface ControlState {
   /** Virtual joystick, each axis in −1..1 (y: +1 = forward). */
   joyX: number;
   joyY: number;
-  /** Camera orbit around the player (radians). yaw 0 = camera south of the player, looking north. */
+  /** View behind the character (radians), see camera-follow.ts. yaw 0 = camera south of the player, looking north. */
   yaw: number;
+  /** Free look added to yaw while dragging; eases back to 0 on release. */
+  lookYaw: number;
   pitch: number;
+  /** true while a drag / pinch holds the camera. */
+  orbiting: boolean;
+  /** Steering frame frozen while pulling back (null = steer relative to yaw). */
+  turnYaw: number | null;
   /** Camera distance (m). */
   distance: number;
   /** Pending action request (consumed by <Player> on the next frame). */
@@ -34,6 +40,7 @@ export interface ControlState {
 
 export const PITCH_MIN = 0.08;
 export const PITCH_MAX = 1.25;
+export const DEFAULT_PITCH = 0.38;
 export const DISTANCE_MIN = 2.5;
 export const DISTANCE_MAX = 40;
 
@@ -43,7 +50,10 @@ export function createControlState(): ControlState {
     joyX: 0,
     joyY: 0,
     yaw: 0,
-    pitch: 0.38,
+    lookYaw: 0,
+    pitch: DEFAULT_PITCH,
+    orbiting: false,
+    turnYaw: null,
     distance: 5.5,
     pendingAction: null,
     pendingPhoto: null,
@@ -58,6 +68,7 @@ export function requestAction(c: ControlState, action: Exclude<PlayerAction, 'no
 /** Look north from the spectator area after an outdoor round. */
 export function faceFinishedGame(c: ControlState): void {
   c.yaw = 0;
+  c.lookYaw = 0;
 }
 
 /** Queue a screenshot of the 3D view; `done` receives the PNG blob. */

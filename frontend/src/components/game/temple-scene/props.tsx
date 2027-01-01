@@ -4,12 +4,12 @@
  * @description Yard props: big tree, areca palms, bonsai pots, outer trees, stone basin with
  *              swimming koi + water jar, stone benches. (Shade-net trellis removed 2026-12-08 —
  *              it blocked the yard.)
- * @version 1.2.0
- * @updated 2026-12-09
+ * @version 1.3.0
+ * @updated 2027-01-01
  */
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type RefObject } from 'react';
 import * as THREE from 'three';
 import {
   BASIN,
@@ -24,6 +24,8 @@ import {
   wz,
 } from './layout-data';
 import { Block, BoxInstances, type BoxInstance } from './primitives';
+import { Foliage } from './foliage';
+import type { LocalPlayerState } from './player-state';
 import { KoiPond } from './ambient/koi-pond';
 
 function Blob({ position, radius, color }: { position: [number, number, number]; radius: number; color: string }) {
@@ -45,7 +47,7 @@ const CANOPY: [number, number, number, number][] = [
   [0.2, 6.2, 0.1, 1.3],
 ];
 
-export function BigTree() {
+export function BigTree({ player }: { player: RefObject<LocalPlayerState> }) {
   return (
     <group position={[BIG_TREE.x, 0, BIG_TREE.z]}>
       {[-0.35, 0, 0.35].map((lean) => (
@@ -55,7 +57,7 @@ export function BigTree() {
         </mesh>
       ))}
       {CANOPY.map(([x, y, z, r], i) => (
-        <Blob key={i} position={[x, y, z]} radius={r} color={i % 2 ? COLORS.grass : '#357036'} />
+        <Foliage key={i} position={[x, y, z]} radius={r} color={i % 2 ? COLORS.grass : '#357036'} player={player} />
       ))}
     </group>
   );
@@ -134,7 +136,7 @@ const OUTER_TREES: [number, number, number][] = [
   }),
 ];
 
-export function OuterTrees() {
+export function OuterTrees({ player }: { player: RefObject<LocalPlayerState> }) {
   return (
     <>
       {OUTER_TREES.map(([x, z, r], i) => (
@@ -143,7 +145,7 @@ export function OuterTrees() {
             <cylinderGeometry args={[0.12, 0.18, 2.4, 5]} />
             <meshStandardMaterial color={COLORS.trunk} flatShading />
           </mesh>
-          <Blob position={[0, 2.4 + r, 0]} radius={r * 1.4} color={i % 2 ? COLORS.grass : COLORS.grassDark} />
+          <Foliage position={[0, 2.4 + r, 0]} radius={r * 1.4} color={i % 2 ? COLORS.grass : COLORS.grassDark} player={player} />
         </group>
       ))}
     </>

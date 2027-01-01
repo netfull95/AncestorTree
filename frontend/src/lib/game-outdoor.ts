@@ -2,8 +2,8 @@
  * @project AncestorTree
  * @file src/lib/game-outdoor.ts
  * @description Shared outdoor rules, world coordinates and authoritative state reducer.
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
 import { COMPOUND } from '@/components/game/temple-scene/layout-data';
 
@@ -54,6 +54,9 @@ export type OutdoorCommand =
 export class OutdoorError extends Error {
   constructor(message: string, public status = 409) { super(message); }
 }
+/** A swing gains and loses height over several passes, like a real one. */
+const SWING_BUILD_MS = 5000;
+export const swingEnergyAfter = ({ energy, drive }: OutdoorState['swing'], ms: number) => drive + (energy - drive) * Math.exp(-Math.max(0, ms) / SWING_BUILD_MS);
 const duration = (id: string, random: () => number) => id === 'swing' ? 60_000 : 20_000 + Math.floor(random() * 20_001);
 export function createOutdoorState(now: number, random = Math.random): OutdoorState {
   const round = (id: string): OutdoorRound => ({ start: now, end: now + duration(id, random), number: 1, previous: null });
@@ -62,7 +65,7 @@ export function createOutdoorState(now: number, random = Math.random): OutdoorSt
 /** Only the server owns this state in shared mode. Same reducer powers explicit local NPC practice. */
 export function advanceOutdoor(state: OutdoorState, now: number, random = Math.random) {
   const elapsed = Math.max(0, Math.min(2500, now - state.tickAt));
-  state.swing.energy += (state.swing.drive - state.swing.energy) * (1 - Math.exp(-Math.max(0, now - state.tickAt) / 1800));
+  state.swing.energy = swingEnergyAfter(state.swing, now - state.tickAt);
   for (const [key, p] of Object.entries(state.players)) {
     if (now - p.seen > SESSION_MS) { delete state.players[key]; continue; }
     if (p.station === 'swing' && now - p.joinedAt >= 60_000) { p.station = null; p.holding = false; }

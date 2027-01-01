@@ -3,12 +3,13 @@
  * @file src/components/game/temple-scene/hud/photo-capture.ts
  * @description "Chụp ảnh": asks the player's frame loop for a PNG of the 3D view (canvas only,
  *              no HUD) and downloads it as nha-tho-ho-phan-YYYYMMDD-HHmmss.png.
- * @version 1.0.0
- * @updated 2026-12-03
+ * @version 1.0.1
+ * @updated 2027-01-01
  */
 
 import { toast } from 'sonner';
 import { requestPhoto, type ControlState } from '../control-state';
+import { GAME_TOAST } from './game-toast';
 
 function timestamp(d: Date): string {
   const p2 = (n: number) => String(n).padStart(2, '0');
@@ -39,10 +40,10 @@ export function capturePhoto(controls: ControlState): void {
   const name = photoFileName();
   requestPhoto(controls, (blob) => {
     if (!blob) {
-      toast.error('Không chụp được ảnh, vui lòng thử lại');
+      toast.error('Không chụp được ảnh, vui lòng thử lại', GAME_TOAST);
       return;
     }
     downloadBlob(blob, name);
-    toast.success('Đã lưu ảnh');
+    toast.success('Đã lưu ảnh', GAME_TOAST);
   });
 }

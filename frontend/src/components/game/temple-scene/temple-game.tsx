@@ -7,16 +7,17 @@
  *              joss-paper burning ritual at the furnace, player action bar and photo capture (P).
  *              Action keys follow the zone reported by the player ('player-zone' event): outside
  *              Space / 1 / 2 / 3 / 4 = nhảy / vẫy tay / chào / ngồi / vái; inside the worship hall
- *              1 / 2 / 3 = vái / quỳ lạy / chào (Space ignored).
- * @version 1.3.0
- * @updated 2026-12-09
+ *              1 / 2 / 3 = thắp hương / vái / quỳ lạy (Space ignored), E = the meaning of the ritual.
+ *              Dragging looks around; on release the camera returns behind the character.
+ * @version 1.5.1
+ * @updated 2027-01-02
  */
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ArrowLeft, Camera, Loader2, UserRound } from 'lucide-react';
+import { ArrowLeft, Camera, Hand, Loader2, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -40,10 +41,12 @@ import {
   type ControlState,
 } from './control-state';
 import { ActionBar } from './hud/action-bar';
+import { ContextButton, ContextControls, HudHint } from './hud/context-button';
+import { NO_RITUAL, RitualControls, type RitualProgress } from './hud/ritual-controls';
 import { capturePhoto } from './hud/photo-capture';
 import { INTERACTION_CONTENT } from './interaction-content';
 import { INTERACTION_POINTS, type InteractionPointId } from './layout-data';
-import { InteractButton, VirtualJoystick, useCoarsePointer } from './touch-controls';
+import { VirtualJoystick, useCoarsePointer } from './touch-controls';
 import { JossOfferingDialog, JossTraditionPanel } from './joss-offering';
 import type { JossItemId } from './joss-paper-content';
 import { INTERACTION_PANELS } from './interaction-panels';
@@ -90,17 +93,22 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
   const [ritual, setRitual] = useState<{ items: JossItemId[]; key: number } | null>(null);
   const [ritualDone, setRitualDone] = useState(false);
   const [inTemple, setInTemple] = useState(false);
+  const [rite, setRite] = useState<RitualProgress>(NO_RITUAL);
   const controls = useRef<ControlState>(createControlState());
   const localPlayer = useRef(createLocalPlayerState(SPAWN[0], SPAWN[1]));
   const outdoor = useOutdoor(started, config, localPlayer);
   const multiplayer = useMultiplayer({ enabled: started && outdoor.mode === 'shared', config, local: localPlayer });
   const holdOutdoor = outdoor.hold;
-  const activityControls = !inTemple && (!!outdoor.snapshot?.self?.station || outdoor.context.swimming || outdoor.context.release || !!outdoor.context.near);
+  const playing = !!outdoor.snapshot?.self?.station;
+  const activityControls = !inTemple && (playing || outdoor.context.swimming || outdoor.context.release || !!outdoor.context.near);
   const drag = useRef<{ id: number; x: number; y: number; touch: boolean } | null>(null);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const pinchDistance = useRef<number | null>(null);
   const coarse = useCoarsePointer();
   const paused = phase !== 'play' || activeId !== null || ritual !== null;
+  // In the hall E / the info button always has something to say: this altar, otherwise the ritual itself.
+  const altarNear = nearId === 'altar-left' || nearId === 'altar-right';
+  const interactId = !inTemple ? nearId : rite.step ? null : altarNear ? nearId : 'incense';
 
   /** Single interaction path: every interaction (key, button) goes through here. */
   const onInteract = useCallback(
@@ -120,10 +128,15 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     c.joyX = 0;
     c.joyY = 0;
     drag.current = null; touches.current.clear(); pinchDistance.current = null;
+    c.orbiting = false;
   }, [paused, holdOutdoor]);
 
   // Inside / outside the worship hall (emitted by <Player> only when it changes).
-  useEffect(() => onGameEvent('player-zone', ({ inTemple: inside }) => setInTemple(inside)), []);
+  useEffect(() => onGameEvent('player-zone', ({ inTemple: inside }) => {
+    setInTemple(inside);
+    setRite(NO_RITUAL);
+  }), []);
+  useEffect(() => onGameEvent('player-ritual', setRite), []);
 
   // Keyboard: WASD / arrows to move, E (on key up) to interact, zone-dependent action keys, P photo.
   useEffect(() => {
@@ -150,9 +163,9 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     // Interact on key *up* so the released key does not immediately activate a dialog button.
     const up = (e: KeyboardEvent) => {
       c.keys.delete(e.code);
-      if (paused || isTyping(e) || !INTERACT_KEYS.has(e.code) || !nearId) return;
+      if (paused || isTyping(e) || !INTERACT_KEYS.has(e.code) || !interactId) return;
       e.preventDefault();
-      onInteract(nearId);
+      onInteract(interactId);
     };
     const clear = () => c.keys.clear();
     window.addEventListener('keydown', down);
@@ -163,9 +176,10 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
     };
-  }, [paused, nearId, onInteract, inTemple, activityControls]);
+  }, [paused, interactId, onInteract, inTemple, activityControls]);
 
-  // Camera orbit: mouse drag anywhere (desktop), one-finger drag on the right half (mobile).
+  // Free look: mouse drag anywhere (desktop), one-finger drag on the right half (mobile).
+  // The camera holds still while dragging / pinching and eases back behind the character after.
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (paused) return;
     const touch = e.pointerType !== 'mouse';
@@ -174,13 +188,15 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
       e.currentTarget.setPointerCapture(e.pointerId);
       if (touches.current.size === 2) {
         const [a, b] = [...touches.current.values()];
-        pinchDistance.current = Math.hypot(a.x - b.x, a.y - b.y); drag.current = null; return;
+        pinchDistance.current = Math.hypot(a.x - b.x, a.y - b.y); drag.current = null;
+        controls.current.orbiting = true; return;
       }
     }
     if (drag.current) return;
     if (!touch && e.button !== 0) return;
-    if (touch && e.clientX < window.innerWidth / 2) return;
+    if (touch && !playing && e.clientX < window.innerWidth / 2) return;
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, touch };
+    controls.current.orbiting = true;
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -198,7 +214,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     if (!d || d.id !== e.pointerId) return;
     const k = d.touch ? 0.008 : 0.005;
     const c = controls.current;
-    c.yaw -= (e.clientX - d.x) * k;
+    c.lookYaw -= (e.clientX - d.x) * k;
     c.pitch = clamp(c.pitch + (e.clientY - d.y) * k, PITCH_MIN, PITCH_MAX);
     d.x = e.clientX;
     d.y = e.clientY;
@@ -206,6 +222,7 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
   const endDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
     touches.current.delete(e.pointerId); pinchDistance.current = null;
     if (drag.current?.id === e.pointerId) drag.current = null;
+    controls.current.orbiting = drag.current !== null || touches.current.size > 1;
   };
 
   const startPlaying = () => {
@@ -219,8 +236,12 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
     setRitual({ items, key: Date.now() });
   };
   const onRitualComplete = useCallback(() => setRitualDone(true), []);
+  const onStick = useCallback((x: number, y: number) => {
+    controls.current.joyX = x;
+    controls.current.joyY = y;
+  }, []);
 
-  const nearLabel = labelOf(nearId);
+  const nearLabel = inTemple ? null : labelOf(nearId);
   // The furnace has its own ritual UI; other points use the generic dialog.
   const Panel = activeId ? INTERACTION_PANELS[activeId] : undefined;
   const content = activeId && activeId !== 'joss-furnace' && !Panel ? (INTERACTION_CONTENT[activeId] ?? null) : null;
@@ -284,43 +305,42 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
             </Button>
           </div>
 
-          {!activityControls && <ActionBar
-            disabled={paused || !!outdoor.snapshot?.self?.station}
+          {inTemple ? <RitualControls
+            progress={rite}
+            disabled={paused}
+            infoTitle={INTERACTION_CONTENT[interactId ?? 'incense']?.title ?? ''}
+            onAction={(a) => requestAction(controls.current, a)}
+            onInfo={() => interactId && onInteract(interactId)}
+          /> : !activityControls && <ActionBar
+            disabled={paused || rite.step !== null || playing}
             coarse={coarse}
-            inTemple={inTemple}
             onAction={(a) => requestAction(controls.current, a)}
           />}
 
           {nearLabel && !paused && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-36 z-20 flex justify-center md:bottom-16">
-              <div className="rounded-full bg-black/70 px-4 py-2 text-sm font-medium text-white shadow-lg">
-                {coarse ? `Chạm nút Xem · ${nearLabel}` : `Nhấn E để xem · ${nearLabel}`}
-              </div>
-            </div>
+            <HudHint>{coarse ? `Chạm nút Xem · ${nearLabel}` : `Nhấn E để xem · ${nearLabel}`}</HudHint>
           )}
 
           {coarse ? (
             <>
-              <VirtualJoystick
-                disabled={paused}
-                onMove={(x, y) => {
-                  controls.current.joyX = x;
-                  controls.current.joyY = y;
-                }}
-              />
-              <InteractButton
-                enabled={!!nearId && !paused}
-                label={nearLabel}
-                onPress={() => {
-                  if (nearId) onInteract(nearId);
-                }}
-              />
+              {!playing && <VirtualJoystick disabled={paused} onMove={onStick} />}
+              {!inTemple && !activityControls && <ContextControls>
+                <ContextButton
+                  label="Xem"
+                  ariaLabel={nearLabel ? `Xem ${nearLabel}` : 'Tương tác'}
+                  Icon={Hand}
+                  disabled={!nearId || paused}
+                  onPress={() => {
+                    if (nearId) onInteract(nearId);
+                  }}
+                />
+              </ContextControls>}
             </>
           ) : (
             <p className="pointer-events-none absolute bottom-3 left-3 z-20 rounded bg-black/45 px-3 py-1.5 text-xs text-white">
-              {activityControls ? 'WASD: di chuyển / bơi · Dùng nút hoạt động bên phải · P: chụp ảnh' : inTemple
-                ? 'WASD: di chuyển · Kéo chuột: xoay · Cuộn: thu phóng · E: xem · 1/2/3: thắp hương/vái/quỳ lạy · P: chụp ảnh'
-                : 'WASD: di chuyển · Kéo chuột: xoay · Cuộn: thu phóng · E: xem · Cách: nhảy · 1/2/3/4: vẫy tay/chào/ngồi/vái · P: chụp ảnh'}
+              {activityControls ? 'WASD: di chuyển / bơi · Kéo chuột: ngắm cảnh · Dùng nút hoạt động góc phải · P: chụp ảnh' : inTemple
+                ? 'WASD: di chuyển · Kéo chuột: ngắm cảnh · Cuộn: thu phóng · 1/2/3: thắp hương/vái/quỳ lạy · E: ý nghĩa · P: chụp ảnh'
+                : 'WASD: di chuyển · Kéo chuột: ngắm cảnh · Cuộn: thu phóng · E: xem · Cách: nhảy · 1/2/3/4: vẫy tay/chào/ngồi/vái · P: chụp ảnh'}
             </p>
           )}
         </>
@@ -363,7 +383,6 @@ export function TempleGame({ onInteract: onInteractExternal }: TempleGameProps) 
               ))}
             </div>
             <DialogFooter>
-              {activeId === 'incense' && <Button onClick={() => { setActiveId(null); requestAction(controls.current, 'incense'); }}>Thắp hương tưởng nhớ</Button>}
               <Button onClick={() => setActiveId(null)}>Đóng</Button>
             </DialogFooter>
           </DialogContent>

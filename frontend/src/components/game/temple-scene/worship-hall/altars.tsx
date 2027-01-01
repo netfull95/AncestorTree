@@ -7,15 +7,19 @@
  *              mat, hoành phi on the column row above and câu đối on the flanking columns.
  *              Side altars: smaller table, small shrine, bát hương, candles, vases, fruit and a
  *              small hoành phi on the wall. PLACEHOLDER layout — sizes in altar-config.ts.
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
 'use client';
 
+import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import { TEMPLE_HALL, type AltarSpec } from '../layout-data';
 import { BoxMinMax } from '../primitives';
+import { seeThrough, type Share } from '../see-through';
 import { BACK_X, CENTER_ALTAR, CENTER_FLANK_COLUMNS, HALL_COLORS, SIDE_ALTAR, altarAnchors } from './altar-config';
+import { COLUMN_SHARES } from './hall-structure';
 import { useBaiViTexture, useCauDoiTexture, useHoanhPhiTexture } from './hall-textures';
 import { Candle, CraneOnTurtle, Censer, Cup, FruitTray, IncenseBurner, Vase } from './ritual-objects';
 
@@ -24,17 +28,20 @@ function B({ min, max, color }: { min: [number, number, number]; max: [number, n
   return <BoxMinMax min={min} max={max} color={color} castShadow={false} />;
 }
 
+const SOLID: Share = { value: 1 };
+
 /** Vertical textured board facing +X (east). */
-function BoardEast({ x, y, z, w, h, map, tilt = 0 }: { x: number; y: number; z: number; w: number; h: number; map: THREE.Texture; tilt?: number }) {
+function BoardEast({ x, y, z, w, h, map, tilt = 0, share = SOLID }: { x: number; y: number; z: number; w: number; h: number; map: THREE.Texture; tilt?: number; share?: Share }) {
+  const dissolve = useMemo(() => seeThrough(share), [share]);
   return (
     <group position={[x, y, z]} rotation={[0, 0, tilt]}>
       <mesh position={[-0.025, 0, 0]}>
         <boxGeometry args={[0.04, h + 0.04, w + 0.04]} />
-        <meshStandardMaterial color={HALL_COLORS.goldDark} flatShading />
+        <meshStandardMaterial color={HALL_COLORS.goldDark} flatShading {...dissolve} />
       </mesh>
       <mesh rotation={[0, Math.PI / 2, 0]} position={[0.0, 0, 0]}>
         <planeGeometry args={[w, h]} />
-        <meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.18} roughness={0.6} />
+        <meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.18} roughness={0.6} {...dissolve} />
       </mesh>
     </group>
   );
@@ -123,6 +130,8 @@ function AltarTable({ x0, x1, y0, h, z, hw }: { x0: number; x1: number; y0: numb
 }
 
 // ─── Central altar ───────────────────────────────────────────────────────────
+const BOARD_SHARE: Share = { value: 1 };
+
 export function CentralAltar({ spec }: { spec: AltarSpec }) {
   const c = CENTER_ALTAR;
   const z = spec.z;
@@ -139,6 +148,11 @@ export function CentralAltar({ spec }: { spec: AltarSpec }) {
   const colX = TEMPLE_HALL.columnXs[0];
   const colR = TEMPLE_HALL.columnR;
   const hp = c.hoanhPhi;
+  const boardX = colX + colR + 0.06;
+  useFrame(({ camera }) => {
+    // Walking away from the altar, the camera passes behind the board: its back would fill the picture.
+    BOARD_SHARE.value = Math.min(1, Math.max(0, (camera.position.x - boardX - 0.2) / 0.4));
+  });
   return (
     <group>
       {/* red lacquer backdrop on the back wall */}
@@ -173,7 +187,7 @@ export function CentralAltar({ spec }: { spec: AltarSpec }) {
       <B min={[spec.frontX + c.mat.dx0, 0, z - c.mat.halfW]} max={[spec.frontX + c.mat.dx0 + c.mat.depth, 0.025, z + c.mat.halfW]} color={HALL_COLORS.matBorder} />
       <B min={[spec.frontX + c.mat.dx0 + 0.06, 0.02, z - c.mat.halfW + 0.06]} max={[spec.frontX + c.mat.dx0 + c.mat.depth - 0.06, 0.03, z + c.mat.halfW - 0.06]} color={HALL_COLORS.mat} />
       {/* hoành phi hung from the beam on the west column row (top tilted toward the hall) */}
-      <BoardEast x={colX + colR + 0.06} y={hp.y0 + hp.h / 2} z={z} w={hp.halfW * 2} h={hp.h} map={hoanhPhi} tilt={hp.tilt} />
+      <BoardEast x={boardX} y={hp.y0 + hp.h / 2} z={z} w={hp.halfW * 2} h={hp.h} map={hoanhPhi} tilt={hp.tilt} share={BOARD_SHARE} />
       {/* câu đối on the flanking columns (left = south) */}
       {CENTER_FLANK_COLUMNS.map((cz) => (
         <BoardEast
@@ -184,6 +198,7 @@ export function CentralAltar({ spec }: { spec: AltarSpec }) {
           w={c.cauDoi.w}
           h={c.cauDoi.h}
           map={cz > z ? cauDoiL : cauDoiR}
+          share={COLUMN_SHARES[TEMPLE_HALL.columnZs.indexOf(cz)]}
         />
       ))}
     </group>

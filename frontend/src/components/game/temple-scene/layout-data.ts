@@ -7,8 +7,8 @@
  *              v1.2.0: walkable temple interior (worship hall with 3 altars): wall-segment
  *              colliders with 3 open doorways, interior columns, altar footprints,
  *              WORSHIP_SPOTS, refined isInsideTemple.
- * @version 1.2.0
- * @updated 2026-12-09
+ * @version 1.2.1
+ * @updated 2027-01-01
  */
 
 // ─── Palette (sampled from the pixel-art scripts) ───────────────────────────
@@ -450,12 +450,14 @@ export const INTERACTION_POINTS: InteractionPoint[] = [
 export interface CameraBlocker extends Aabb {
   /** Height (m) up to which the box blocks the camera. */
   h: number;
+  /** Height (m) it starts from (default: the floor). */
+  y0?: number;
 }
 
 export const CAMERA_BLOCKERS: CameraBlocker[] = [
   // temple / worship hall: wall slabs (same 4.6 m as the old solid body, the roof check above
-  // that is done by roofUndersideY) + full-height slabs in the doorways so that, once the player
-  // is inside, the camera stays in the hall instead of peering in from the porch.
+  // that is done by roofUndersideY) + the lintels: the camera may follow the player out through an
+  // open door (constrainTempleCamera keeps it inside while the player is).
   ...TEMPLE_WALLS.map(([minX, maxX, minZ, maxZ]) => ({ minX, maxX, minZ, maxZ, h: 4.6 })),
   // altars (central altar up to the shrine crest) keep the camera from clipping into them
   ...(Object.values(ALTARS) as AltarSpec[]).map((a) => ({
@@ -470,6 +472,7 @@ export const CAMERA_BLOCKERS: CameraBlocker[] = [
     maxX: TEMPLE.maxX,
     minZ: z - TEMPLE_DOORWAY.halfW,
     maxZ: z + TEMPLE_DOORWAY.halfW,
+    y0: TEMPLE_DOORWAY.h,
     h: 4.6,
   })),
   // kitchen / souvenir room: wall slabs only (doorway left open) so the camera can follow inside;

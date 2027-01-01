@@ -6,16 +6,18 @@
  *              arm), greet (Vietnamese "khoanh tay cúi chào": arms folded, respectful bow), sit
  *              (thighs horizontal, origin at seat height), vái (hands clasped, three standing bows)
  *              and quỳ lạy (kneel on both knees, three prostrations, stand up; origin stays on the
- *              floor — the body is grounded from the leg angles). Poses are blended by smoothed
- *              weights; tunic panels, skirts, hair tails and the cane follow the limbs.
- * @version 1.1.0
- * @updated 2026-12-09
+ *              floor — the body is grounded from the leg angles), thắp hương (stick held low while
+ *              lit, raised, offered). Poses are blended by smoothed weights; tunic panels, skirts,
+ *              hair tails and the cane follow the limbs.
+ * @version 1.2.0
+ * @updated 2027-01-01
  */
 
 import { AGE_PROPORTIONS, type PlayerAction } from '../character-config';
-import { EMOTE_DURATION, JUMP_WINDUP, ritualPoseAt, type RitualPose } from './character-actions';
+import { EMOTE_DURATION, JUMP_WINDUP, ritualPoseAt, ss, type RitualPose } from './character-actions';
 import type { ChibiLimb, ChibiRig } from './chibi-rig';
 import { CANE_ARM_X, CANE_ELBOW_X } from './chibi-wardrobe';
+import { stepFolkPose } from './folk-poses';
 
 export interface ChibiAnimState {
   action: PlayerAction;
@@ -33,6 +35,10 @@ export interface ChibiAnimState {
   rbow: number;
   kneel: number;
   prost: number;
+  /** kéo co / đẩy gậy / đánh đu, see folk-poses.ts */
+  effort: number;
+  cheer: number;
+  beaten: number;
 }
 
 export function createChibiAnimState(): ChibiAnimState {
@@ -50,6 +56,9 @@ export function createChibiAnimState(): ChibiAnimState {
     rbow: 0,
     kneel: 0,
     prost: 0,
+    effort: 0,
+    cheer: 0,
+    beaten: 0,
   };
 }
 
@@ -77,6 +86,14 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 function setLimb(l: ChibiLimb, rx: number, rz: number, midX: number, midY = 0, midZ = 0): void {
   l.root.rotation.set(rx, 0, rz);
   l.mid.rotation.set(midX, midY, midZ);
+}
+
+/** Both arms toward a mirrored two-handed pose (given for the left arm), weight 0..1. */
+function blendArms(rig: ChibiRig, w: number, rx: number, rz: number, midX: number, midY: number): void {
+  for (const [l, side] of [[rig.armL, 1], [rig.armR, -1]] as const) {
+    const r = l.root.rotation, m = l.mid.rotation;
+    setLimb(l, lerp(r.x, rx, w), lerp(r.z, rz * side, w), lerp(m.x, midX, w), lerp(m.y, midY * side, w), lerp(m.z, 0, w));
+  }
 }
 
 /** Advances the animation of one character by `rawDelta` seconds. */
@@ -297,6 +314,7 @@ export function stepChibi(rig: ChibiRig, a: ChibiAnimState, input: ChibiFrameInp
   // Outdoor activities share the same rig and animation identifiers over Realtime.
   // A released hold uses a stationary braced pose, not a walking cycle.
   const active = input.speed > 0.2;
+  rig.root.rotation.x = rig.body.rotation.y = 0; // only the folk games tilt or turn these
   const pulse = active ? Math.sin(a.time * 5) : 0;
   if (action === 'swim') {
     // Breaststroke: both arms sweep together, legs draw up then kick out symmetrically.
@@ -308,31 +326,17 @@ export function stepChibi(rig: ChibiRig, a: ChibiAnimState, input: ChibiFrameInp
     rig.legL.root.rotation.z = stroke * 0.4;
     rig.legR.root.rotation.z = -stroke * 0.4;
     rig.legL.mid.rotation.x = rig.legR.mid.rotation.x = stroke * 0.85;
-  } else if (action === 'pull' || action === 'push') {
-    rig.spine.rotation.x = (action === 'pull' ? -0.22 : 0.25) + pulse * 0.08;
-    setLimb(rig.armL, -1.15 + pulse * 0.12, 0.1, -0.65);
-    setLimb(rig.armR, -1.15 + pulse * 0.12, -0.1, -0.65);
-    rig.legL.root.rotation.x = -0.3;
-    rig.legR.root.rotation.x = 0.25;
-    rig.legL.mid.rotation.x = 0.4;
-  } else if (action === 'swing') {
-    const bend = active ? (Math.sin(a.time * 2.5) + 1) * 0.14 : 0;
-    rig.body.position.y -= bend;
-    rig.legL.mid.rotation.x = rig.legR.mid.rotation.x = bend * 2;
-    setLimb(rig.armL, -0.9, 0.5, -0.3);
-    setLimb(rig.armR, -0.9, -0.5, -0.3);
+  } else if (action === 'pull' || action === 'push' || action === 'swing') {
+    stepFolkPose(rig, a, action, input.speed, dt);
   } else if (action === 'incense') {
     const t = a.actionTime;
-    if (t < 1.4) {
-      setLimb(rig.armL, -0.6, 0.15, -0.8);
-      setLimb(rig.armR, -0.8, -0.15, -0.9);
-      rig.head.rotation.x += 0.12;
-    } else if (t > 6.6 && t < 8.5) {
-      const reach = Math.sin((t - 6.6) / 1.9 * Math.PI);
-      setLimb(rig.armL, -0.9 - reach * 0.45, 0.12, -0.25);
-      setLimb(rig.armR, -0.9 - reach * 0.45, -0.12, -0.25);
-      rig.spine.rotation.x += reach * 0.2;
-    }
+    // both hands hold the stick (clasp) low while lighting it, then reach out to offer it
+    const lighting = cl * (1 - ss(1, 2, t));
+    blendArms(rig, lighting, -0.45, -0.3, -1.45, -0.52);
+    rig.head.rotation.x += lighting * 0.12;
+    const offering = cl * ss(6.6, 7.8, t);
+    blendArms(rig, offering, -1.35, -0.42, -0.3, -0.3);
+    rig.spine.rotation.x += offering * 0.2;
   } else if (action === 'basket-fish') {
     const bend = Math.sin(Math.min(1, a.actionTime / 1.8) * Math.PI);
     rig.spine.rotation.x = bend * 0.65;
@@ -340,9 +344,10 @@ export function stepChibi(rig: ChibiRig, a: ChibiAnimState, input: ChibiFrameInp
     setLimb(rig.armL, -0.8 + bend * 0.4, 0.15, -0.7);
     setLimb(rig.armR, -0.8 + bend * 0.4, -0.35, -0.7);
   } else if (action === 'fish') {
-    rig.spine.rotation.x = active ? -0.12 + pulse * 0.06 : 0.06;
-    setLimb(rig.armL, -0.95 + pulse * 0.22, 0.12, -0.9);
-    setLimb(rig.armR, -0.7, -0.2, -1.1 + (active ? Math.cos(a.time * 7) * 0.35 : 0));
+    // Both hands on the rod grip (FishingProp): left at the butt, right above it turning the reel
+    rig.spine.rotation.x = active ? -0.1 + pulse * 0.03 : 0.03;
+    setLimb(rig.armL, -0.35, -0.3, -1.42, -0.5);
+    setLimb(rig.armR, -0.62, 0.32, -1.25 + (active ? Math.cos(a.time * 9) * 0.12 : 0), 0.42);
   } else if (action === 'catch-duck' || action === 'release') {
     const lift = 0;
     setLimb(rig.armL, -0.8 + lift, 0.1, -0.8);

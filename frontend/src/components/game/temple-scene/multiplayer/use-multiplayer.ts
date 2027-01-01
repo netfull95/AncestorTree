@@ -8,8 +8,8 @@
  *              Rituals: the move payload carries `prayer` (index into PRAYER_LINES, validated —
  *              never free text) and `rseq` (ritual sequence number); a new rseq with a ritual
  *              action shows the prayer bubble above that remote player.
- * @version 1.3.0
- * @updated 2026-12-09
+ * @version 1.3.1
+ * @updated 2027-01-02
  */
 'use client';
 
@@ -27,7 +27,7 @@ import {
 } from '../../character-config';
 import type { LocalPlayerState } from '../player-state';
 import { isPrayerLineId } from '../ritual/prayer-lines';
-import { createPrayerBubbleState, showPrayer, type PrayerBubbleState } from '../ritual/prayer-bubble';
+import { createPrayerBubbleState, prayerDelay, showPrayer, type PrayerBubbleState } from '../ritual/prayer-bubble';
 
 // ─── Tunables ────────────────────────────────────────────────────────────────
 
@@ -206,7 +206,7 @@ function applyRemotePrayer(snap: RemotePlayerSnapshot, m: MovePayload): void {
   snap.ritualSeq = m.rseq;
   const now = performance.now();
   if (snap.prayer.lineId !== null && now - snap.prayer.shownAt < PRAYER_MIN_INTERVAL_MS) return;
-  showPrayer(snap.prayer, m.prayer);
+  showPrayer(snap.prayer, m.prayer, undefined, prayerDelay(m.action));
 }
 
 function parseChat(v: unknown): ChatPayload | null {

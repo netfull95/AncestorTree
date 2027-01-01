@@ -5,8 +5,8 @@
  *              box with history. Desktop: bottom-left above the hint line (Enter to chat).
  *              Touch: toggle button top-right opening a panel at the top (keeps joystick /
  *              buttons at the bottom free).
- * @version 1.1.0
- * @updated 2026-12-08
+ * @version 1.1.1
+ * @updated 2027-01-02
  */
 'use client';
 
@@ -68,7 +68,7 @@ export function MultiplayerHud({ multiplayer, paused }: MultiplayerHudProps) {
         <button
           type="button"
           onClick={() => setOpen(!isOpen)}
-          className="relative flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-sm font-medium text-zinc-800 shadow"
+          className="relative flex min-h-11 items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 text-sm font-medium text-zinc-800 shadow"
           aria-expanded={isOpen}
           aria-label={isOpen ? 'Đóng trò chuyện' : 'Mở trò chuyện'}
         >

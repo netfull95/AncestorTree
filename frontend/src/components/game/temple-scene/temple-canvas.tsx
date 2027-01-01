@@ -3,8 +3,8 @@
  * @file src/components/game/temple-scene/temple-canvas.tsx
  * @description R3F Canvas for the temple grounds: lighting, ground/yard/road, buildings,
  *              props, NPC and the player. Client-only — load via next/dynamic (ssr: false).
- * @version 1.1.0
- * @updated 2026-12-09
+ * @version 1.2.0
+ * @updated 2027-01-01
  */
 'use client';
 
@@ -132,10 +132,10 @@ export function TempleCanvas({
       {ritual && <JossRitual items={ritual.items} ritualKey={ritual.key} onComplete={onRitualComplete} />}
       <WaterBasin />
       <Benches />
-      <BigTree />
+      <BigTree player={localPlayer} />
       <Palms />
       <Bonsais />
-      <OuterTrees />
+      <OuterTrees player={localPlayer} />
       <CaretakerNpc />
       <GameBoards />
       <SouvenirRoom canViewGallery={galleryAllowed} />

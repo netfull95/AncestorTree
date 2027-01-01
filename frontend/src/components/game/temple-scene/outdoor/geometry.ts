@@ -2,43 +2,72 @@
  * @project AncestorTree
  * @file src/components/game/temple-scene/outdoor/geometry.ts
  * @description Pure activity transforms and outdoor collision geometry.
- * @version 1.0.0
- * @updated 2026-12-09
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
-import { POND, PLAYGROUND, STATIONS, DUCK_COUNT, duckPosition, inPond, type OutdoorSnapshot, type StationId } from '@/lib/game-outdoor';
+import { POND, PLAYGROUND, STATIONS, DUCK_COUNT, duckPosition, inPond, swingEnergyAfter, type OutdoorSnapshot, type StationId } from '@/lib/game-outdoor';
+import { GRIP } from '../../character/folk-clock';
+import { BEAT_MS, DRAG_MS, PARTY_MS, READY_MS, activeShare, smooth, strainAt, swingPhase, type ContestId, type ContestView } from './folk-rhythm';
+
 export const OUTDOOR_BENCHES = [-12, -3, 8].map(z => ({ x: POND.maxX + 2.7, z }));
 export const OUTDOOR_TREES = [-13, -4, 6, 14].flatMap(z => [{ x: POND.maxX + 4, z }, { x: PLAYGROUND.minX - 3.8, z }]);
+/** Half the width of the swing frame: wide enough for the chase camera to stay inside the legs. */
+export const SWING_SPAN = 3.1;
 export const OUTDOOR_COLLIDERS = [
   ...OUTDOOR_BENCHES.map(b => ({ minX: b.x - 0.4, maxX: b.x + 0.4, minZ: b.z - 1, maxZ: b.z + 1 })),
   ...OUTDOOR_TREES.map(b => ({ minX: b.x - 0.25, maxX: b.x + 0.25, minZ: b.z - 0.25, maxZ: b.z + 0.25 })),
-  ...[-2, 2].map(dx => ({ minX: STATIONS.swing.x + dx - 0.2, maxX: STATIONS.swing.x + dx + 0.2, minZ: STATIONS.swing.z - 0.2, maxZ: STATIONS.swing.z + 0.2 })),
+  ...[-SWING_SPAN, SWING_SPAN].map(dx => ({ minX: STATIONS.swing.x + dx - 0.2, maxX: STATIONS.swing.x + dx + 0.2, minZ: STATIONS.swing.z - 1.1, maxZ: STATIONS.swing.z + 1.1 })),
 ];
-export function swingAngle(snapshot: OutdoorSnapshot | null, now: number) {
-  const { energy, drive } = snapshot?.swing ?? { energy: 1, drive: 1 };
-  const current = drive + (energy - drive) * Math.exp(-Math.max(0, now - (snapshot?.now ?? now)) / 1800);
-  return Math.sin(now / 800) * (0.08 + current * 0.55);
+/** Beam to board, and the ground height of the beam. */
+export const SWING_LENGTH = 3.3;
+export const SWING_TOP = 3.8;
+const BOARD_TOP = SWING_LENGTH - 0.05;
+/** Metres either side of the middle; the finale carries the loser over the line (kéo co) or out of the ring. */
+const SWAY = { tug: 0.85, stick: 0.5 };
+const FINALE = { tug: 1.75, stick: 2.1 };
+export const TUG_LINE = 1.5;
+export const STICK_RING = 2.5;
+
+/** 0..1, how high this pair is swinging right now. */
+export function swingEnergy(snapshot: OutdoorSnapshot | null, now: number) {
+  return snapshot ? swingEnergyAfter(snapshot.swing, now - snapshot.now) : 1;
 }
-export function stationPose(id: StationId, slot: number, now: number, snapshot: OutdoorSnapshot | null) {
+export function swingAngle(snapshot: OutdoorSnapshot | null, now: number) {
+  return Math.sin(swingPhase(now)) * (0.1 + swingEnergy(snapshot, now) * 0.7);
+}
+export function stationPose(id: StationId, slot: number, now: number, snapshot: OutdoorSnapshot | null, view?: ContestView) {
   const s = STATIONS[id];
   if (id === 'swing') {
-    const angle = swingAngle(snapshot, now);
-    return { x: s.x + (slot ? 0.45 : -0.45), y: 3.8 - Math.cos(angle) * 3.3, z: s.z + Math.sin(angle) * 3.3, rotY: slot ? Math.PI : 0 };
+    // Partners stand face to face on the board and tilt with it.
+    const angle = swingAngle(snapshot, now), cos = Math.cos(angle), sin = Math.sin(angle), along = slot ? GRIP.swingZ : -GRIP.swingZ;
+    return { x: s.x, y: SWING_TOP - BOARD_TOP * cos + along * sin, z: s.z + BOARD_TOP * sin + along * cos, rotY: slot ? Math.PI : 0 };
   }
+  // Everyone stands behind the rope / pole as seen from the road, so nobody hides it.
   if (id === 'tug') {
     const team = slot < 3 ? -1 : 1;
-    return { x: s.x + team * (1.5 + (slot % 3) * 1.2) + contestOffset(id, now, snapshot), y: 0, z: s.z, rotY: team < 0 ? Math.PI / 2 : -Math.PI / 2 };
+    return { x: s.x + team * (1.5 + (slot % 3) * 1.1) + contestOffset(id, now, snapshot, view), y: 0, z: s.z - GRIP.side, rotY: team < 0 ? Math.PI / 2 : -Math.PI / 2 };
   }
-  if (id === 'stick') return { x: s.x + (slot ? 0.9 : -0.9) + contestOffset(id, now, snapshot), y: 0, z: s.z, rotY: slot ? -Math.PI / 2 : Math.PI / 2 };
+  if (id === 'stick') return { x: s.x + (slot ? 1 : -1) + contestOffset(id, now, snapshot, view), y: 0, z: s.z - GRIP.side, rotY: slot ? -Math.PI / 2 : Math.PI / 2 };
   return { x: s.x - 0.4, y: 0.15, z: -12 + slot * 2.5, rotY: -Math.PI / 2 };
 }
 
+/** Where a beat leaves the rope, -1..1: the same on every screen and unrelated to the result. */
+const beatTarget = (beat: number, round: number) => Math.sin(beat * 2.4 + round * 1.7) * 0.65 + Math.sin(beat * 1.1 + round) * 0.35;
+
 /** One common translation keeps both teams, hands and rope/stick aligned. */
-export function contestOffset(id: 'tug' | 'stick', now: number, snapshot: OutdoorSnapshot | null) {
-  const phase = (now - (snapshot?.rounds[id].start ?? 0)) / 1000;
-  const seats = snapshot?.seats[id] ?? [];
-  const active = STATIONS[id].capacity - seats.length + seats.filter(p => p.holding).length;
-  const amplitude = (id === 'tug' ? 0.55 : 0.35) * active / STATIONS[id].capacity;
-  return (Math.sin(phase * 1.8) * 0.75 + Math.sin(phase * 3.6) * 0.25) * amplitude;
+export function contestOffset(id: ContestId, now: number, snapshot: OutdoorSnapshot | null, view?: ContestView) {
+  const round = snapshot?.rounds[id];
+  const since = round?.previous ? now - (view?.seenAt ?? round.start) : Infinity;
+  if (since < READY_MS) {
+    const towards = (round?.previous?.winner ? 1 : -1) * (id === 'tug' ? 1 : -1);
+    return towards * FINALE[id] * smooth(0, DRAG_MS, since) * (1 - smooth(PARTY_MS, READY_MS, since));
+  }
+  const beats = (now - (round?.start ?? 0)) / BEAT_MS, beat = Math.floor(beats), turn = round?.number ?? 0;
+  const from = beatTarget(beat - 1, turn), to = beatTarget(beat, turn);
+  const sway = from + (to - from) * smooth(0.42, 0.72, beats - beat);
+  const strain = strainAt(round, now);
+  return (sway * SWAY[id] * (1 - strain) * smooth(READY_MS, READY_MS + 1500, since) + Math.sin(now / 42) * 0.025 * strain)
+    * (view?.share ?? activeShare(id, snapshot));
 }
 
 /** Chase from behind without entering docks or overlapping a duck's body. */

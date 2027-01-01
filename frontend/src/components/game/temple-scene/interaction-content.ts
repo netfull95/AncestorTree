@@ -4,8 +4,8 @@
  * @description PLACEHOLDER dialog content for interaction points. Lines are drafts from
  *              MINI-GAME-SPEC.md §4 (pending user approval) — replace with real content /
  *              per-point components via TempleGame's onInteract path.
- * @version 1.1.0
- * @updated 2026-12-09
+ * @version 1.2.0
+ * @updated 2027-01-01
  */
 
 import type { InteractionPointId } from './layout-data';
@@ -26,7 +26,7 @@ export const INTERACTION_CONTENT: Partial<Record<InteractionPointId, Interaction
     ],
   },
   incense: {
-    title: 'Thắp hương',
+    title: 'Ý nghĩa thắp hương',
     paragraphs: [
       'Nén hương gợi lòng biết ơn ông bà, tổ tiên và nhắc con cháu nhớ về cội nguồn, công sinh thành, dưỡng dục.',
       'Trong game, nhân vật châm một nén hương, nâng hương, vái rồi nhẹ nhàng dâng hương. Động tác chậm rãi cùng nhịp thở tự nhiên có thể giúp lòng lắng lại, dành một khoảng yên tĩnh để tưởng nhớ người thân.',

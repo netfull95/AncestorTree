@@ -2,8 +2,8 @@
 project: AncestorTree
 path: docs/04-build/MINI-GAME-SPEC.md
 type: build
-version: 0.5.0
-updated: 2026-12-03
+version: 0.5.2
+updated: 2027-01-02
 owner: "@pm"
 status: draft
 ---
@@ -55,7 +55,7 @@ Con cháu ở xa ít có dịp về quê. Một mini game 3D (low-poly) mô ph�
 
 - `@react-three/fiber` + `@react-three/drei` dựng cảnh; va chạm đơn giản bằng hộp bao (AABB) quanh công trình, hoặc `@react-three/rapier` nếu cần vật lý.
 - Mô hình low-poly dựng bằng code (primitive Three.js) theo sơ đồ mặt bằng + mặt đứng trong `docs/04-build/game-art/`; có thể thay bằng file `.glb` sau.
-- Camera góc nhìn thứ ba đi theo nhân vật; máy tính: WASD + kéo chuột xoay; điện thoại: joystick ảo + vuốt xoay.
+- Camera góc nhìn thứ ba cố định sau lưng nhân vật, thả tay sau khi xoay thì về sau lưng (user yêu cầu, 2027-01-01); trong gian thờ camera ở dưới xà và trong tường (2027-01-02); máy tính: WASD + kéo chuột xoay; điện thoại: joystick ảo + vuốt xoay.
 - Hộp thoại, form upload, modal QR là React (shadcn), dùng lại hooks React Query. Cảnh 3D emit `interact:<pointId>` → React mở modal; mở modal thì dừng điều khiển.
 - Load bằng `dynamic(() => import(...), { ssr: false })`. Giới hạn số polygon, texture nhỏ, tắt bóng đổ động trên máy yếu.
 
@@ -126,7 +126,7 @@ ALTER TABLE clan_settings ADD COLUMN donate_note TEXT;  -- gợi ý nội dung C
 | | Máy tính | Điện thoại |
 | --- | --- | --- |
 | Di chuyển | WASD / phím mũi tên | Joystick ảo góc trái |
-| Tương tác | E / Space | Nút tròn góc phải |
+| Tương tác | E | Nút tròn góc phải, đổi theo nơi đang đứng |
 | Modal | Dialog giữa màn hình | Bottom sheet |
 | Hướng màn hình | — | Ưu tiên ngang, dọc vẫn chơi được |
 
@@ -159,7 +159,7 @@ Lời thoại để ở file tĩnh `src/game/content/dialogues.ts` (tiếng Vi�
 - "Đi lại bằng phím mũi tên, hoặc kéo nút tròn bên trái nếu cháu dùng điện thoại. Đến gần đồ vật thì bấm E hoặc nút bên phải để xem."
 - "Trước tiên cháu vào trong nhà thờ thắp nén hương trên bàn thờ tổ nhé."
 
-**Bát hương trên bàn thờ — hướng dẫn thắp hương** (từng bước, bấm "Tiếp"):
+**Bát hương trên bàn thờ — hướng dẫn thắp hương** (bản nháp ban đầu; game hiện không tự mở bảng hướng dẫn, cách đang chạy xem mục 2027-01-02 trong `GAME-OUTDOOR-EXPANSION-SPEC.md`):
 1. "Sửa sang y phục cho chỉnh tề, giữ lòng thanh tịnh."
 2. "Thắp hương số lẻ — thường là 1 hoặc 3 nén."
 3. "Hai tay cầm hương ngang trán, vái 3 vái."

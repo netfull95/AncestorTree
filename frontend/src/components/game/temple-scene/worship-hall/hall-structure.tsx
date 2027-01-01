@@ -4,28 +4,26 @@
  * @description Interior shell of the worship hall: glazed terracotta floor, lacquered columns
  *              on stone bases, wooden frame (tie beams, longitudinal beams, purlins, principal
  *              rafters, king posts, ridge beam) and a wooden lining under the tiled roof (seen
- *              from inside / under the porch). Instanced where possible.
- * @version 1.0.0
- * @updated 2026-12-09
+ *              from inside / under the porch). Instanced where possible. Columns dissolve while
+ *              they hide the character.
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TEMPLE, TEMPLE_HALL, TEMPLE_INNER, TEMPLE_ROOF, templeRoofY } from '../layout-data';
+import { ambientWorld } from '../ambient/ambient-shared';
+import { viewShare } from '../camera-bounds';
+import { TEMPLE, TEMPLE_HALL, TEMPLE_INNER, TEMPLE_ROOF } from '../layout-data';
 import { BoxInstances, buildRoofGeometry, type BoxInstance } from '../primitives';
+import { seeThrough, type Share } from '../see-through';
 import { useYardTexture } from '../textures';
 import { HALL_COLORS } from './altar-config';
+import { FRAME, LINING_DROP, liningY } from './hall-frame';
 
-/** Wooden lining sits this far below the tiles (templeRoofY). */
-const LINING_DROP = 0.07;
 const COLUMN_COLOR = '#5c1e12';
-const BEAM_T = 0.15;
-
-/** Roof underside height (lining) at (x, z), or the wall-top fallback outside the roof. */
-function liningY(x: number, z: number): number {
-  return (templeRoofY(x, z) ?? TEMPLE.wallH) - LINING_DROP;
-}
 
 // ─── Columns ─────────────────────────────────────────────────────────────────
 interface ColumnItem {
@@ -38,8 +36,22 @@ const COLUMNS: ColumnItem[] = TEMPLE_HALL.columnXs.flatMap((x) =>
   TEMPLE_HALL.columnZs.map((z) => ({ x, z, h: liningY(x, z) })),
 );
 
+/** Same order as COLUMNS (west row first); the câu đối fade with the columns that carry them. */
+export const COLUMN_SHARES: Share[] = COLUMNS.map(() => ({ value: 1 }));
+const DISSOLVE = seeThrough();
+
 function ColumnInstances({ items, r }: { items: ColumnItem[]; r: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const shares = useMemo(() => new THREE.InstancedBufferAttribute(new Float32Array(items.length).fill(1), 1), [items]);
+  useFrame(({ camera }) => {
+    items.forEach((c, i) => {
+      const share = viewShare(camera.position, ambientWorld.player, c.x, c.z);
+      if (share === COLUMN_SHARES[i].value) return;
+      COLUMN_SHARES[i].value = share;
+      shares.setX(i, share);
+      shares.needsUpdate = true;
+    });
+  });
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
@@ -54,46 +66,15 @@ function ColumnInstances({ items, r }: { items: ColumnItem[]; r: number }) {
   }, [items, r]);
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, items.length]} receiveShadow>
-      <cylinderGeometry args={[1, 1, 1, 8]} />
-      <meshStandardMaterial color={COLUMN_COLOR} flatShading roughness={0.55} />
+      <cylinderGeometry args={[1, 1, 1, 8]}>
+        <primitive object={shares} attach="attributes-aShare" />
+      </cylinderGeometry>
+      <meshStandardMaterial color={COLUMN_COLOR} flatShading roughness={0.55} {...DISSOLVE} />
     </instancedMesh>
   );
 }
 
 // ─── Wooden frame ────────────────────────────────────────────────────────────
-function frameBoxes(): BoxInstance[] {
-  const r = TEMPLE_INNER;
-  const y = TEMPLE_HALL.beamY;
-  const list: BoxInstance[] = [];
-  const add = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) =>
-    list.push({ position: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], size: [x1 - x0, y1 - y0, z1 - z0] });
-  // tie beams across the hall on every column line + king posts up to the ridge
-  for (const z of TEMPLE_HALL.columnZs) {
-    add(r.minX, r.maxX, y, y + BEAM_T, z - BEAM_T / 2, z + BEAM_T / 2);
-    const top = liningY(TEMPLE.ridgeX, z) - 0.05;
-    add(TEMPLE.ridgeX - 0.07, TEMPLE.ridgeX + 0.07, y + BEAM_T, top, z - 0.07, z + 0.07);
-  }
-  // longitudinal beams on the column rows
-  for (const x of TEMPLE_HALL.columnXs) {
-    add(x - BEAM_T / 2, x + BEAM_T / 2, y + BEAM_T, y + BEAM_T * 2, r.minZ, r.maxZ);
-  }
-  // purlins (xà gồ) under the lining, cut where the hips come down
-  const { eaveY: e, gableY: g } = TEMPLE;
-  const { z0, z1, inset } = TEMPLE_ROOF;
-  for (const x of [-8.4, -6.9, -5.4, -2.4, -0.9, 0.6, 1.4]) {
-    const yTop = liningY(x, (z0 + z1) / 2);
-    const dz = ((yTop + 0.05 - e) / (g - e)) * inset;
-    const za = Math.max(r.minZ, z0 + dz);
-    const zb = Math.min(r.maxZ, z1 - dz);
-    if (zb - za > 0.5) add(x - 0.06, x + 0.06, yTop - 0.11, yTop, za, zb);
-  }
-  // ridge beam between the gable triangles
-  const ry = liningY(TEMPLE.ridgeX, (z0 + z1) / 2);
-  add(TEMPLE.ridgeX - 0.09, TEMPLE.ridgeX + 0.09, ry - 0.18, ry, z0 + inset + 0.05, z1 - inset - 0.05);
-  return list;
-}
-const FRAME = frameBoxes();
-
 /** Principal rafters (kèo) on the column lines that are clear of the hips. */
 function rafters(): { position: [number, number, number]; len: number; angle: number }[] {
   const { z0, z1, inset } = TEMPLE_ROOF;

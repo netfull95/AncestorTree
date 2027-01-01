@@ -2,8 +2,8 @@
 project: AncestorTree
 path: docs/04-build/GAME-OUTDOOR-DEPLOY.md
 type: deployment-guide
-version: 1.0.0
-updated: 2026-12-09
+version: 1.2.0
+updated: 2027-01-02
 owner: "@pm"
 status: review
 ---
@@ -20,22 +20,23 @@ Cổng mặc định là **4000**: `http://localhost:4000/game`. Preview qua Tai
 - **Chơi chung**: dùng tài khoản đăng nhập hiện có và backend Supabase. Chọn **Đăng nhập** quay lại `/game` sau khi đăng nhập. Khách vẫn có thể đứng xem.
 - Backend chưa được cấu hình hoặc chưa áp migration: giao diện báo chưa kết nối được, vẫn cho chủ động chọn thử với NPC. Không tự chuyển phiên chơi chung thành phiên riêng.
 
-Nhãn trò chơi chỉ hiện trong 8 m quanh nhân vật, bị che bởi vật thể 3D; bong bóng kết quả có phạm vi 12 m và cũng bị che. Bảng tùy chọn chỉ hiện khi tới hoạt động tương ứng. Nút hành động bên phải thay theo hoạt động; trong gian thờ chỉ có Thắp hương/Vái/Quỳ lạy. Mobile thu gọn ba nút đầu trang thành icon. Không tự hiện bảng hướng dẫn hành lễ; nội dung ý nghĩa nằm trong tương tác Thắp hương. Camera ở trong gian thờ được giới hạn trong tường và dưới mái.
+Nhãn trò chơi chỉ hiện trong 8 m quanh nhân vật, bị che bởi vật thể 3D; bong bóng kết quả có phạm vi 12 m và cũng bị che. Bảng tùy chọn chỉ hiện khi tới hoạt động tương ứng. Nút tròn **Xem** đổi thành hành động của nơi đang đứng (Câu cá, Bắt vịt, Kéo co…); trong gian thờ chỉ có Thắp hương/Vái/Quỳ lạy. Mobile thu gọn ba nút đầu trang thành icon. Không tự hiện bảng hướng dẫn hành lễ; nội dung ý nghĩa mở bằng nút nhỏ cạnh cụm hành lễ hoặc phím E. Camera ở trong gian thờ được giới hạn trong tường và dưới xà; cột và người đứng chắn thì mờ đi.
 
 ## Cách chơi
 
 | Hoạt động | Thao tác |
 | --- | --- |
-| Kéo co | Đến gần, chọn tham gia; tự xếp đội ít người thật hơn; giữ nút ra sức, thả nút tạm dừng động tác |
-| Đẩy gậy | Vào thay NPC; giữ nút để thực hiện động tác |
-| Đối kháng | Ván 20–40 giây, kết quả ngẫu nhiên chung cho mọi người, không tính điểm; hết ván chọn tham gia lại |
-| Đu đôi | Giữ nút nhún lấy đà; thả thì đà giảm dần. Đủ 60 giây từ lúc nhận chỗ thì rời lượt, muốn tiếp phải chọn Chơi lại |
+| Kéo co | Đến gần, chọn tham gia; tự xếp đội ít người thật hơn; giữ nút ra sức, thả nút tạm dừng động tác. Vòng tròn khép vào nút báo nhịp "dô!" |
+| Đẩy gậy | Vào thay NPC; giữ nút để thực hiện động tác, cùng nhịp "dô!" như kéo co |
+| Đối kháng | Ván 20–40 giây, kết quả ngẫu nhiên chung cho mọi người, không tính điểm, bấm đúng nhịp không làm dễ thắng hơn; hết ván chọn tham gia lại |
+| Đu đôi | Giữ nút nhún lấy đà; thả thì đà giảm dần. Đủ 60 giây từ lúc nhận chỗ thì rời lượt, muốn tiếp phải bấm lại nút Đánh đu đôi |
+| Hành lễ | Trong gian thờ: Thắp hương (phím 1), Vái (2), Quỳ lạy (3), ý nghĩa (E). Nhân vật tự tới chiếu và quay về ban thờ; di chuyển để dừng |
 | Bơi | Đi xuống bậc đá hoặc qua bờ cỏ vào ao; WASD/joystick để bơi và lên bờ |
 | Bắt vịt | Bơi đến gần, bấm Bắt vịt một lần; ôm ngắn rồi thả lại ao |
-| Câu cá | Vào một chỗ câu, thả câu, chờ cá cắn, giữ nút kéo cá vào bờ, bấm **Cho cá vào giỏ** để cất |
+| Câu cá | Vào chỗ câu, thả câu. Phao chìm hẳn thì giật cần, giữ nút để kéo, cá vùng thì thả tay. Bấm **Cho vào giỏ** để cất |
 | Phóng sinh | Đến sàn phóng sinh, chọn cá trong giỏ hoặc cá chuẩn bị sẵn |
 
-Không hiện số giây đếm ngược; thời lượng ván vẫn chạy bên trong. Hết lượt, nhân vật quay về trò vừa chơi để xem bong bóng kết quả. Cuộn chuột hoặc chụm hai ngón để zoom out, tối đa 40 m.
+Không hiện số giây đếm ngược; thời lượng ván vẫn chạy bên trong. Hết ván kéo co hoặc đẩy gậy, nhân vật đứng tại chỗ vài giây để xem bên thua bị kéo qua vạch và bên thắng ăn mừng. Camera ở sau lưng nhân vật; kéo để nhìn quanh, thả tay thì về sau lưng. Cuộn chuột hoặc chụm hai ngón để zoom out, tối đa 40 m.
 
 Nút **Dừng cuộc chơi** trả chỗ cho NPC. Đầy người thật thì đứng xem và tự thử lại; không có hàng chờ. Khi cửa sổ mất focus, thao tác giữ được thả để tránh kẹt nút.
 
@@ -60,14 +61,14 @@ Các giá trị sau là mặc định triển khai, **không phải quyết đ�
 - Đu: 60 giây tính theo từng người; người còn lại có thể tiếp tục lượt của mình. Đà đu chịu tác động của cả hai người/NPC.
 - Hết ván đối kháng giải phóng chỗ; người thật chọn chơi lại, NPC lấp chỗ.
 - Khi hai đội ngang số người thật, xếp đội xanh trước; không xếp hàng khi đầy.
-- Cá cắn sau 3–8 giây, cần giữ kéo tổng cộng khoảng 5 giây; thả nút giữ nguyên tiến độ.
-- Giỏ cục bộ tối đa 20 cá, mất khi tải lại/đóng game. Phiên chơi chung được thu hồi sau 30 phút không hoạt động.
+- Câu cá: 12 loài, 4 cấp. Cá cắn sau 3–8 giây, có 1,6–2,6 giây để giật cần, giữ kéo tổng cộng 3,5–7 giây tùy loài; căng dây quá mức thì đứt, để chùng 6 giây thì cá thoát. Chỉnh trong `game-local-fishing.ts`.
+- Giỏ cục bộ tối đa 20 cá, mất khi tải lại/đóng game. Sổ cá lưu trong `localStorage` của trình duyệt. Phiên chơi chung được thu hồi sau 30 phút không hoạt động.
 - Mất kết nối 15 giây thì NPC nhận lại chỗ. Chế độ dùng chung là một phòng nhỏ, tối đa 128 phiên còn hiệu lực.
 - Thông số và kiểm thử ở `game-outdoor.ts`; không dùng các số này như mô tả quy mô production đã đo.
 
 ## Các bước deploy bằng dashboard
 
-1. **Đưa bản mới lên GitHub.** Các thay đổi hiện còn local trên nhánh `sync/upstream`; Vercel chưa lấy được chúng. Commit/push đúng các file của tính năng trước khi import hoặc redeploy. Các file cấu hình riêng và cache Supabase đang có thay đổi không thuộc phạm vi bản này.
+1. **Đưa bản mới lên GitHub.** Bản 2027-01-02 nằm trên nhánh `sync/upstream`. Vercel Production lấy từ `main`, nên cần đưa nhánh này vào `main` khi muốn lên Production. Bản này không thêm migration hay biến môi trường. Các file cấu hình riêng và cache Supabase đang có thay đổi không thuộc phạm vi bản này.
 2. **Chuẩn bị Supabase đang dùng cho ứng dụng.** Với project có dữ liệu, đối chiếu migration đã có. Mở SQL Editor, chạy nội dung migration `frontend/supabase/migrations/20261209000025_game_outdoor.sql` nếu chưa áp dụng. Project mới cần schema nền từ các migration trước; migration 25 riêng lẻ không tạo Auth profiles và toàn bộ ứng dụng. Không reset database đang dùng.
 3. **Import repository vào Vercel.** Chọn nhánh chứa bản mới, Framework `Next.js`, Root Directory `frontend`. Giữ Install Command `pnpm install --frozen-lockfile`, Build Command `pnpm build`, Output `.next`. Chọn Node 22.x (Next.js yêu cầu tối thiểu 20.9).
 4. **Thêm biến trong Vercel → Settings → Environment Variables**, cho cả Preview/Production cần dùng:
@@ -84,7 +85,7 @@ Các giá trị sau là mặc định triển khai, **không phải quyết đ�
 7. **Kiểm tra trước khi đưa lên production:** mở `/game` trên máy tính/mobile; mở `/api/game/outdoor` phải trả HTTP 200 với `available: true`; đăng nhập hai tài khoản ở hai trình duyệt và cùng tham gia một ván. Kiểm tra giữ/thả, kết quả chung, rời/chơi lại; thử câu cá cục bộ và hành lễ. Nếu API trả 503, kiểm tra đúng project, service role key và hai RPC migration 25 trước khi publish.
 8. **Đưa bản đã kiểm tra lên production** bằng nhánh production đã chọn hoặc chức năng promote deployment của Vercel, rồi lặp lại bước kiểm tra trên domain thật.
 
-Chưa thực hiện commit/push, migration cloud hay deploy trong phiên sửa UI này.
+Lượt 2027-01-02 chỉ push `sync/upstream`, không đụng `main`.
 
 ## Chuẩn bị Supabase
 
@@ -136,7 +137,7 @@ Lint toàn repository hiện có 6 lỗi cũ ngoài phần mở rộng; bộ tes
 ## Trạng thái bàn giao
 
 - Đã có mã frontend, backend, migration và bộ kiểm thử cô lập.
-- TypeScript, lint phần thay đổi và 37 kiểm thử luật/phiên chơi/API đạt. Đã sửa font Noto Serif sang variable để `pnpm build` mặc định chạy thành công; không đổi build command Vercel. Migration đã được thử trên PostgreSQL 17 cô lập.
+- TypeScript, lint phần thay đổi và 98 kiểm thử luật/phiên chơi/hành lễ/camera/API đạt. Đã sửa font Noto Serif sang variable để `pnpm build` mặc định chạy thành công; không đổi build command Vercel. Migration đã được thử trên PostgreSQL 17 cô lập.
 - Đã kiểm tra các trò trên Chromium local, viewport 390px và joystick bằng touch mô phỏng; không có lỗi JavaScript trong các lượt thử. Chi tiết: [Báo cáo kiểm tra](../05-test/GAME-OUTDOOR-TEST-REPORT.md).
-- Chưa áp migration lên Supabase đích, chưa deploy Vercel, chưa commit/push phần mở rộng.
+- Bản đầu đã lên Production ngày 2026-12-10 và `/api/game/outdoor` trả `available: true`. Chưa thử hai tài khoản thật cùng ván.
 - Chưa kiểm thử tải nhiều người hoặc thiết bị iOS/Android thật; ảnh responsive không thay thế kiểm thử thiết bị.

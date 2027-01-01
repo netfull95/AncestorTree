@@ -4,28 +4,30 @@
  * @description Demo worshippers (người đi lễ) that keep the worship hall alive: an elder man in
  *              áo dài + khăn đóng, a middle-aged woman in áo dài + khăn vấn, and a mother in áo bà ba
  *              with her little son. Calm loop: wait in the east yard → walk in through the altar's
- *              doorway → take a free worship spot (primary first, never shared, never the player's)
+ *              doorway → take a free worship spot (primary first, never shared, never the player's altar)
  *              → face the altar → thắp hương (hands raised with lit incense) → vái 3 lần (+ sometimes
  *              quỳ lạy) with a prayer bubble → plant the incense (smoke puff at the bát hương) →
  *              stand a moment → walk out → wander the yard → come back later. The child trails his
  *              mother along her exact path and prays beside her. Everyone answers the player's
  *              emotes (npc-replies). Logic is imperative in useFrame (React state only changes on
  *              pose / walk transitions); far from the camera the NPCs are hidden and the loop runs
- *              at a few Hz.
- * @version 1.0.0
- * @updated 2026-12-09
+ *              at a few Hz. They dissolve while they hide the player and give way at the altar.
+ * @version 1.1.0
+ * @updated 2027-01-01
  */
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
-import { AGE_PROPORTIONS, type CharacterConfig, type PlayerAction } from '../../character-config';
+import { AGE_PROPORTIONS, type CharacterAge, type CharacterConfig, type PlayerAction } from '../../character-config';
 import { CharacterModel } from '../../character-model';
 import { QUY_LAY_DURATION, VAI_DURATION } from '../../character/character-actions';
-import { ALTARS, WORSHIP_SPOTS, type AltarId } from '../layout-data';
+import { viewShare } from '../camera-bounds';
+import { ALTARS, WORSHIP_SPOTS, type AltarId, type WorshipSpot } from '../layout-data';
 import { PrayerBubble, createPrayerBubbleState, showPrayer, type PrayerBubbleState } from '../ritual/prayer-bubble';
 import { randomPrayerLineId } from '../ritual/prayer-lines';
+import { makeSeeThrough, type Share } from '../see-through';
 import { altarAnchors } from '../worship-hall/altar-config';
 import { ambientWorld, damp, randRange, shortestAngle } from './ambient-shared';
 import {
@@ -43,6 +45,7 @@ import {
 } from './npc-replies';
 import { SpeechBubble, createSpeechState, say, type SpeechState } from './speech-bubble';
 import {
+  isPlayerAtAltar,
   isPlayerOnSpot,
   releaseSpots,
   reserveAlternative,
@@ -344,10 +347,28 @@ function newPrayer(p: Party, n: NpcRuntime): void {
   showPrayer(n.prayer, line, 4600);
 }
 
+/** Give the spots back and walk out, the follower trailing behind. */
+function leave(def: PartyDef, p: Party, spot: WorshipSpot): void {
+  releaseSpots(def.id);
+  p.spots = null;
+  p.route = routeOut(spot);
+  p.ri = 0;
+  p.goal = 'out';
+  p.phase = 'walk';
+  p.leader.holdIncense = false;
+  if (p.follower) {
+    p.follower.mode = 'trail';
+    p.follower.ritual = 'none';
+    p.follower.trail.length = 0;
+  }
+}
+
 function stepLeader(def: PartyDef, p: Party, dt: number): void {
   const n = p.leader;
   n.moving = false;
   n.action = 'none';
+  // The player steps onto our place: make room instead of praying inside each other.
+  if (p.spots && p.phase !== 'walk' && p.spots.some(i => isPlayerOnSpot(WORSHIP_SPOTS[i]))) leave(def, p, WORSHIP_SPOTS[p.spots[0]]);
   if (stepNpcReply(n, def.leader.voice, dt)) return;
 
   const spot = p.spots ? WORSHIP_SPOTS[p.spots[0]] : null;
@@ -378,7 +399,8 @@ function stepLeader(def: PartyDef, p: Party, dt: number): void {
     }
     case 'walk': {
       const target = p.route[p.ri];
-      if (!target) {
+      // From the aisle we can see whether the player has come to this altar meanwhile.
+      if (!target || (p.goal === 'spot' && spot && p.ri === p.route.length - 1 && isPlayerAtAltar(spot.altar))) {
         arrive(def, p);
         break;
       }
@@ -446,18 +468,7 @@ function stepLeader(def: PartyDef, p: Party, dt: number): void {
       p.t -= dt;
       const f = p.follower;
       const followerBusy = f !== null && f.ritual !== 'none';
-      if (p.t <= 0 && !followerBusy && spot) {
-        releaseSpots(def.id);
-        p.spots = null;
-        p.route = routeOut(spot);
-        p.ri = 0;
-        p.goal = 'out';
-        p.phase = 'walk';
-        if (f) {
-          f.mode = 'trail';
-          f.trail.length = 0;
-        }
-      }
+      if (p.t <= 0 && !followerBusy && spot) leave(def, p, spot);
       break;
     }
   }
@@ -468,18 +479,12 @@ function arrive(def: PartyDef, p: Party): void {
   p.yieldT = 0;
   if (p.goal === 'spot' && p.spots) {
     const spot = WORSHIP_SPOTS[p.spots[0]];
-    if (isPlayerOnSpot(spot)) {
-      // the player took our spot: move to another free one, or give up this visit
+    if (isPlayerAtAltar(spot.altar)) {
+      // the player came first: move to another free spot, or give up this visit
       const alt = def.follower ? null : reserveAlternative(def.id, p.spots[0]);
-      if (alt !== null) {
-        p.route = routeSpotToSpot(spot, WORSHIP_SPOTS[alt]);
-        p.spots = [alt];
-      } else {
-        releaseSpots(def.id);
-        p.spots = null;
-        p.route = routeOut(spot);
-        p.goal = 'out';
-      }
+      if (alt === null) return leave(def, p, spot);
+      p.route = routeSpotToSpot(spot, WORSHIP_SPOTS[alt]);
+      p.spots = [alt];
       p.ri = 0;
       return;
     }
@@ -595,6 +600,13 @@ interface Shown {
   action: PlayerAction;
 }
 
+/** Hidden in front of the player, and when walking right through them (a yielding NPC moves on after a while). */
+function npcShare(n: NpcRuntime, age: CharacterAge, camera: THREE.Vector3): number {
+  const p = ambientWorld.player;
+  const apart = (Math.hypot(p.x - n.x, p.z - n.z) - 0.25) / 0.2;
+  return Math.max(0, Math.min(apart, viewShare(camera, p, n.x, n.z, AGE_PROPORTIONS[age].height)));
+}
+
 function applyNpc(
   n: NpcRuntime,
   g: THREE.Group | null,
@@ -603,12 +615,13 @@ function applyNpc(
   setAction: (v: PlayerAction) => void,
   dt: number,
   visible: boolean,
+  share: Share,
 ): void {
   n.heading += shortestAngle(n.heading, n.wantHeading) * damp(TURN_RATE, dt);
   if (g) {
     g.position.set(n.x, 0, n.z);
     g.rotation.y = n.heading;
-    g.visible = visible;
+    g.visible = visible && share.value > 0; // takes the speech bubble along
   }
   if (shown.moving !== n.moving) {
     shown.moving = n.moving;
@@ -653,6 +666,8 @@ function WorshipperParty({ def, index }: { def: PartyDef; index: number }) {
   const leadGroup = useRef<THREE.Group>(null);
   const followGroup = useRef<THREE.Group>(null);
   const leadHands = useRef<ChibiHands | null>(null);
+  const leadShare = useRef<Share>({ value: 1 });
+  const followShare = useRef<Share>({ value: 1 });
   const bundle = useMemo(() => createIncenseBundle(), []);
   const leadShown = useRef<Shown>({ moving: false, action: 'none' });
   const followShown = useRef<Shown>({ moving: false, action: 'none' });
@@ -667,6 +682,10 @@ function WorshipperParty({ def, index }: { def: PartyDef; index: number }) {
   const getFollowSpeech = useCallback(() => state.current?.follower?.speech, []);
 
   useEffect(() => () => releaseSpots(def.id), [def.id]);
+  useEffect(() => {
+    if (leadGroup.current) makeSeeThrough(leadGroup.current, leadShare.current);
+    if (followGroup.current) makeSeeThrough(followGroup.current, followShare.current);
+  }, []);
   useEffect(() => () => void bundle.removeFromParent(), [bundle]);
 
   usePlayerEmotes((ev: PlayerEmote) => {
@@ -695,8 +714,12 @@ function WorshipperParty({ def, index }: { def: PartyDef; index: number }) {
     stepLeader(def, p, dt);
     if (p.follower) stepFollower(def, p, p.follower, dt);
 
-    applyNpc(p.leader, leadGroup.current, leadShown.current, setLeadMoving, setLeadAction, dt, !far);
-    if (p.follower) applyNpc(p.follower, followGroup.current, followShown.current, setFollowMoving, setFollowAction, dt, !far);
+    leadShare.current.value = npcShare(p.leader, def.leader.config.age, camera.position);
+    applyNpc(p.leader, leadGroup.current, leadShown.current, setLeadMoving, setLeadAction, dt, !far, leadShare.current);
+    if (p.follower && def.follower) {
+      followShare.current.value = npcShare(p.follower, def.follower.config.age, camera.position);
+      applyNpc(p.follower, followGroup.current, followShown.current, setFollowMoving, setFollowAction, dt, !far, followShare.current);
+    }
     if (!far) stepIncense(p.leader, leadGroup.current, leadHands, bundle, p.phase, p.t, dt, clock.elapsedTime);
   });
 

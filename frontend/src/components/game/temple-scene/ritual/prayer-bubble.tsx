@@ -5,15 +5,17 @@
  *              quỳ lạy: soft parchment card with a gold border, drawn on a canvas texture (system
  *              fonts, no remote font fetching) and shown as a sprite. Driven imperatively in
  *              useFrame from a mutable PrayerBubbleState (fade in, gentle rise, fade out) — no
- *              per-frame React state. Used by the local player, remote players and (later) villagers.
- * @version 1.0.0
- * @updated 2026-12-09
+ *              per-frame React state. Never wider than MAX_VIEW_SHARE of the view, so the altar stays
+ *              visible on a portrait phone. Used by the local player, remote players and villagers.
+ * @version 1.1.1
+ * @updated 2027-01-02
  */
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import type { PlayerAction } from '../../character-config';
 import { PRAYER_LINES, isPrayerLineId } from './prayer-lines';
 
 /** Mutable bubble state (keep it in a ref / store; update via showPrayer / hidePrayer). */
@@ -27,15 +29,17 @@ export interface PrayerBubbleState {
 }
 
 export const PRAYER_BUBBLE_MS = 5200;
+/** ms — with thắp hương the prayer appears once the incense is lit and raised */
+export const prayerDelay = (action: PlayerAction): number => (action === 'incense' ? 2000 : 0);
 
 export function createPrayerBubbleState(): PrayerBubbleState {
   return { lineId: null, shownAt: 0, durationMs: PRAYER_BUBBLE_MS };
 }
 
-export function showPrayer(s: PrayerBubbleState, lineId: number, durationMs = PRAYER_BUBBLE_MS): void {
+export function showPrayer(s: PrayerBubbleState, lineId: number, durationMs = PRAYER_BUBBLE_MS, delayMs = 0): void {
   if (!isPrayerLineId(lineId)) return;
   s.lineId = lineId;
-  s.shownAt = performance.now();
+  s.shownAt = performance.now() + delayMs;
   s.durationMs = durationMs;
 }
 
@@ -58,6 +62,8 @@ const TAIL = 16;
 const CANVAS_H = MAX_LINES * LINE_H + PAD_Y * 2 + TAIL + 8;
 /** world units per canvas pixel */
 const PX = 1 / 330;
+const MAX_VIEW_SHARE = 0.7;
+const world = new THREE.Vector3();
 const FADE_IN_MS = 350;
 const FADE_OUT_MS = 700;
 
@@ -167,7 +173,7 @@ export function PrayerBubble({ get, height }: PrayerBubbleProps) {
   }, []);
   useEffect(() => () => tex.texture.dispose(), [tex]);
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const sp = sprite.current;
     const mat = material.current;
     if (!sp || !mat) return;
@@ -184,12 +190,16 @@ export function PrayerBubble({ get, height }: PrayerBubbleProps) {
     const age = now - s.shownAt;
     const fade = Math.min(1, age / FADE_IN_MS) * Math.min(1, (s.durationMs - age) / FADE_OUT_MS);
     mat.opacity = Math.max(0, fade);
-    sp.position.y = height + (CANVAS_H * PX) / 2 + Math.min(1, age / 1200) * 0.08;
+    // projectionMatrix[0] = 1 / tan(half the horizontal view angle)
+    const viewWidth = (2 * camera.position.distanceTo(sp.getWorldPosition(world))) / camera.projectionMatrix.elements[0];
+    const k = Math.min(PX, (viewWidth * MAX_VIEW_SHARE) / CANVAS_W);
+    sp.scale.set(CANVAS_W * k, CANVAS_H * k, 1);
+    sp.position.y = height + (CANVAS_H * k) / 2 + Math.min(1, age / 1200) * 0.08;
     sp.visible = true;
   });
 
   return (
-    <sprite ref={sprite} visible={false} scale={[CANVAS_W * PX, CANVAS_H * PX, 1]} renderOrder={12}>
+    <sprite ref={sprite} visible={false} renderOrder={12}>
       <spriteMaterial ref={material} map={tex.texture} transparent depthWrite={false} opacity={0} />
     </sprite>
   );

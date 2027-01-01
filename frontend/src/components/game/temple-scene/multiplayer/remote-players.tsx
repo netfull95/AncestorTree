@@ -5,8 +5,8 @@
  *              useFrame (no per-frame React state), name tag + chat bubble as canvas-texture
  *              sprites (system fonts, works offline, no font fetching); prayer bubble (vái / quỳ
  *              lạy) via the shared <PrayerBubble>, the chat bubble moves up while it is shown.
- * @version 1.1.0
- * @updated 2026-12-09
+ * @version 1.2.0
+ * @updated 2027-01-01
  */
 'use client';
 
@@ -145,7 +145,7 @@ function RemotePlayer({
   return (
     <group ref={group} visible={false}>
       <CharacterModel config={config} moving={pose.moving} speed={pose.speed} action={pose.action} />
-      <ActivityProp action={pose.action} />
+      <ActivityProp action={pose.action} age={config.age} />
       <sprite position={[0, headY + 0.28, 0]} scale={[nameTag.w * PX, nameTag.h * PX, 1]} renderOrder={10}>
         <spriteMaterial map={nameTag.texture} transparent depthWrite={false} />
       </sprite>
